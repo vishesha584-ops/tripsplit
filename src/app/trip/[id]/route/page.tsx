@@ -3,7 +3,7 @@ import { DndContext, KeyboardSensor, PointerSensor, TouchSensor, closestCenter, 
 import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, verticalListSortingStrategy } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
-import { ChevronDown, ChevronUp, Clock, GripVertical, MapPin, Pencil, Plus, Trash } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronDown, GripVertical, MapPin, Pencil, Plus, Trash } from "lucide-react";
 import dynamic from "next/dynamic";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -13,10 +13,11 @@ import { PLAN_NAV, SubNav } from "@/components/sub-nav";
 import { StopGuidePanel } from "@/components/stop-guide-panel";
 import { StopSheet, stayDuration, type StopSheetState } from "@/components/stop-sheet";
 import { useTrip } from "@/components/trip-context";
-import { EmptyState, MODE_META, Skeleton, formatDateTime, timeAgo } from "@/components/ui";
+import { EmptyState, MODE_META, Skeleton, dayNumber, formatDateTime, timeAgo } from "@/components/ui";
 import { useLegs } from "@/components/use-legs";
+import { currentStopIndex } from "@/components/route-overview";
 import { formatDuration } from "@/lib/geo";
-import { deleteStop, moveStop, updateStop } from "@/lib/db";
+import { deleteStop, moveStop, todayISO, updateStop } from "@/lib/db";
 import { TRAVEL_MODES, type Stop, type TravelMode } from "@/lib/types";
 
 // Leaflet needs `window`: load the map only in the browser.
@@ -29,6 +30,9 @@ export default function RoutePage() {
   const { stops, tripId } = useTrip();
   const { actor } = useAuth();
   const [sheet, setSheet] = useState<StopSheetState>({ kind: "closed" });
+  // One stop open at a time keeps the journey readable.
+  const [openId, setOpenId] = useState<string | null>(null);
+  const now = currentStopIndex(stops, todayISO());
   // Local order while a move is in flight so the list never jumps back.
   const [optimistic, setOptimistic] = useState<Stop[] | null>(null);
   const list = optimistic ?? stops;
@@ -127,7 +131,8 @@ export default function RoutePage() {
       ) : (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={onDragEnd}>
           <SortableContext items={list.map((s) => s.id)} strategy={verticalListSortingStrategy}>
-            <ol className="relative">
+            {/* The journey: one line from start to destination */}
+            <ol className="rounded-2xl bg-white py-2 ring-1 ring-line">
               {list.map((s, i) => (
                 <StationRow
                   key={s.id}
@@ -136,6 +141,9 @@ export default function RoutePage() {
                   total={list.length}
                   prev={list[i - 1] ?? null}
                   next={list[i + 1] ?? null}
+                  open={openId === s.id}
+                  here={now?.idx === i ? now.label : null}
+                  onToggle={() => setOpenId((id) => (id === s.id ? null : s.id))}
                   onEdit={() => setSheet({ kind: "edit", stop: s, isFirst: i === 0 })}
                   onInsertBefore={() => setSheet({ kind: "insert", prev: list[i - 1] ?? null, next: s })}
                   onDelete={() => remove(s)}
@@ -149,7 +157,7 @@ export default function RoutePage() {
       )}
 
       {list.length > 0 && (
-        <button className="btn-outline mt-2 w-full border-dashed" onClick={() => setSheet({ kind: "insert", prev: list[list.length - 1], next: null })}>
+        <button className="btn-outline mt-3 h-12 w-full border-dashed text-ink-2" onClick={() => setSheet({ kind: "insert", prev: list[list.length - 1], next: null })}>
           <Plus className="size-4" /> Add a stop at the end
         </button>
       )}
@@ -164,6 +172,9 @@ function StationRow({
   total,
   prev,
   next,
+  open,
+  here,
+  onToggle,
   onEdit,
   onInsertBefore,
   onDelete,
@@ -175,12 +186,16 @@ function StationRow({
   total: number;
   prev: Stop | null;
   next: Stop | null;
+  open: boolean;
+  here: string | null;
+  onToggle: () => void;
   onEdit: () => void;
   onInsertBefore: () => void;
   onDelete: () => void;
   onMove: (dir: -1 | 1) => void;
   onMode: (m: TravelMode) => void;
 }) {
+  const { trip } = useTrip();
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({ id: stop.id });
   const [modeOpen, setModeOpen] = useState(false);
   const mode = stop.modeFromPrev ?? "car";
@@ -188,111 +203,150 @@ function StationRow({
   const isEnd = index === total - 1;
   const isStart = index === 0;
   const dur = stayDuration(stop);
+  // "Day 1-3, 2 nights" / "Day 3, 6h stop": how people think about a trip.
+  const a = stop.arrival?.slice(0, 10);
+  const d = stop.departure?.slice(0, 10);
+  const dayA = a && trip ? dayNumber(trip.startDate, a) : null;
+  const dayD = d && trip ? dayNumber(trip.startDate, d) : null;
+  const nights = a && d ? Math.round((Date.parse(d) - Date.parse(a)) / 86_400_000) : null;
+  const days = dayA && dayD && dayD !== dayA ? `Day ${dayA}–${dayD}` : dayA ? `Day ${dayA}` : dayD ? `Day ${dayD}` : null;
+  const stay = nights && nights > 0 ? `${nights} ${nights === 1 ? "night" : "nights"}` : nights === 0 && dur ? dur.replace(" stay", " stop") : isStart && stop.departure ? `leave ${formatDateTime(stop.departure).split(", ")[1] ?? ""}` : stop.stayNote;
+  const when = [days, stay].filter(Boolean).join(", ");
 
   return (
-    <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={clsx("relative", isDragging && "z-20 opacity-90")}>
-      {/* Leg from previous stop: a coloured track segment with the travel mode */}
+    <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={clsx("relative", isDragging && "z-20 rounded-2xl bg-white shadow-pop")}>
+      {/* The leg arriving here: a coloured stretch of line with how you travel */}
       {!isStart && (
-        <div className="relative flex min-h-[64px] items-center pl-6 sm:pl-[52px]">
-          <span className="absolute bottom-0 left-[9px] top-0 w-[5px] rounded-full sm:left-[23px] sm:w-[6px]" style={{ background: M.color }} aria-hidden />
-          <div className="relative flex flex-wrap items-center gap-2">
-            <button
-              onClick={() => setModeOpen((o) => !o)}
-              className="chip h-8 bg-white pr-2 ring-1 ring-line transition hover:ring-brand-300"
-              aria-expanded={modeOpen}
-              aria-label={`Travel mode from ${prev?.name}: ${M.label}. Change`}
-            >
-              <M.Icon className="size-4" style={{ color: M.color }} />
-              <span className="text-ink">{M.label}</span>
-              <ChevronDown className="size-3.5 text-ink-3" />
-            </button>
+        <div className="relative flex items-center gap-2 py-1 pl-[60px] pr-3">
+          <span className="absolute bottom-0 left-[33px] top-0 w-1" style={{ background: M.color }} aria-hidden />
+          <button
+            onClick={() => setModeOpen((o) => !o)}
+            className="flex min-w-0 items-center gap-1.5 rounded-full py-1.5 pl-2 pr-2.5 text-[13px] font-semibold text-ink-2 transition hover:bg-surface"
+            aria-expanded={modeOpen}
+            aria-label={`Travel from ${prev?.name} by ${M.label}. Change`}
+          >
+            <M.Icon className="size-4 shrink-0" style={{ color: M.color }} />
+            <span>{M.label.split(" /")[0]}</span>
             {stop.leg && (
-              <span className="text-[12px] font-semibold text-ink-2 tnum" title={stop.leg.source === "estimate" ? "Estimated from distance" : "Road route from OpenStreetMap"}>
-                {stop.leg.source === "estimate" ? "≈ " : ""}
+              <span className="font-medium text-ink-3 tnum" title={stop.leg.source === "estimate" ? "Estimated from distance" : "Road route from OpenStreetMap"}>
+                {stop.leg.source === "estimate" ? "about " : ""}
                 {formatDuration(stop.leg.minutes)}, {stop.leg.km.toLocaleString("en-IN")} km
               </span>
             )}
-            <button onClick={onInsertBefore} className="chip h-8 bg-transparent text-ink-3 hover:bg-white hover:text-brand-700" aria-label={`Add a stop between ${prev?.name} and ${stop.name}`}>
-              <Plus className="size-3.5" /> Stop here
-            </button>
-            {modeOpen && (
-              <div className="absolute left-0 top-10 z-30 grid w-[280px] grid-cols-3 gap-1 rounded-2xl border border-line bg-white p-1.5 shadow-pop animate-in">
-                {TRAVEL_MODES.map((m) => {
-                  const MM = MODE_META[m];
-                  return (
-                    <button
-                      key={m}
-                      onClick={() => {
-                        setModeOpen(false);
-                        if (m !== mode) onMode(m);
-                      }}
-                      className={clsx("flex flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-semibold", m === mode ? "bg-surface text-ink" : "text-ink-2 hover:bg-surface")}
-                    >
-                      <MM.Icon className="size-5" style={{ color: MM.color }} />
-                      {MM.label.split(" /")[0]}
-                    </button>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+            <ChevronDown className="size-3.5 shrink-0 text-ink-3" />
+          </button>
+          <button
+            onClick={onInsertBefore}
+            className="ml-auto flex size-8 shrink-0 items-center justify-center rounded-full text-ink-3 ring-1 ring-line transition hover:bg-brand-50 hover:text-brand-700 hover:ring-brand-200"
+            aria-label={`Add a stop between ${prev?.name} and ${stop.name}`}
+            title="Add a stop here"
+          >
+            <Plus className="size-4" />
+          </button>
+          {modeOpen && (
+            <div className="absolute left-12 top-11 z-30 grid w-[264px] grid-cols-3 gap-1 rounded-2xl bg-white p-1.5 shadow-pop ring-1 ring-line animate-in">
+              {TRAVEL_MODES.map((m) => {
+                const MM = MODE_META[m];
+                return (
+                  <button
+                    key={m}
+                    onClick={() => {
+                      setModeOpen(false);
+                      if (m !== mode) onMode(m);
+                    }}
+                    className={clsx("flex flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-semibold", m === mode ? "bg-surface text-ink" : "text-ink-2 hover:bg-surface")}
+                  >
+                    <MM.Icon className="size-5" style={{ color: MM.color }} />
+                    {MM.label.split(" /")[0]}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       )}
 
-      {/* Station */}
-      {/* Thin transit rail on phones so the stop cards get the full width */}
-      <div className="relative flex items-start gap-1.5 sm:gap-3">
-        <div className="relative z-10 flex w-[23px] shrink-0 justify-center pt-4 sm:w-[52px] sm:pt-3">
-          <span
-            className={clsx(
-              "flex items-center justify-center rounded-full border-[3px] bg-white sm:border-[5px]",
-              isStart || isEnd ? "size-[20px] border-ink sm:size-[34px]" : "size-[16px] border-ink/80 sm:size-[26px]",
-            )}
-            aria-hidden
+      {/* The stop: one calm row; tap to open */}
+      <div className={clsx("relative mx-2 rounded-xl transition", open ? "bg-surface" : here ? "bg-marigold-50" : "hover:bg-surface/70")}>
+        {/* the line continues through the pin */}
+        {!isStart && <span className="absolute left-[25px] top-0 h-[31px] w-1" style={{ background: M.color }} aria-hidden />}
+        {!isEnd && <span className="absolute bottom-0 left-[25px] top-[31px] w-1" style={{ background: MODE_META[next?.modeFromPrev ?? "car"].color }} aria-hidden />}
+        <div className="flex items-center">
+          <button onClick={onToggle} aria-expanded={open} className="flex min-w-0 flex-1 items-center gap-3 py-2.5 pl-2 pr-1 text-left">
+            {/* Same numbered pin as the map */}
+            <span
+              className={clsx(
+                "relative z-10 flex size-[38px] shrink-0 items-center justify-center rounded-full border-[3px] border-ink text-[13px] font-bold tnum",
+                isStart || isEnd ? "bg-marigold-500 text-ink" : "bg-white text-ink",
+              )}
+              aria-hidden
+            >
+              {index + 1}
+            </span>
+            <span className="min-w-0 flex-1">
+              <span className="flex items-center gap-2">
+                <span className="font-display truncate text-[19px] font-bold leading-tight">{stop.name}</span>
+                {here && <span className="chip h-5 shrink-0 bg-marigold-500 px-2 text-[10px] text-ink">{here}</span>}
+              </span>
+              <span className="block truncate text-[13px] text-ink-2">
+                {when || (isStart ? "Start" : isEnd ? "Destination" : "Add dates")}
+                {!open && stop.notes ? <span className="text-ink-3"> · {stop.notes.split("\n")[0]}</span> : null}
+              </span>
+            </span>
+          </button>
+          <button
+            className="hidden size-9 shrink-0 cursor-grab touch-none items-center justify-center rounded-lg text-ink-3 hover:bg-white active:cursor-grabbing md:flex"
+            {...attributes}
+            {...listeners}
+            aria-label={`Drag ${stop.name} to reorder`}
           >
-            {(isStart || isEnd) && <span className="size-1.5 rounded-full bg-marigold-500 sm:size-2" />}
-          </span>
+            <GripVertical className="size-4" />
+          </button>
+          <button onClick={onToggle} className="flex size-9 shrink-0 items-center justify-center text-ink-3" aria-label={open ? `Close ${stop.name}` : `Open ${stop.name}`}>
+            <ChevronDown className={clsx("size-5 transition", open && "rotate-180")} />
+          </button>
         </div>
-        <div className={clsx("min-w-0 flex-1 rounded-2xl border bg-white p-3.5 transition", isDragging ? "border-brand-300 shadow-pop" : "border-line")}>
-          <div className="flex items-start gap-2">
-            <div className="min-w-0 flex-1">
-              <p className="text-xs font-semibold text-ink-3">{isStart ? "Start" : isEnd ? "Destination" : `Stop ${index}`}</p>
-              <h3 className="font-display truncate text-lg font-bold leading-tight">{stop.name}</h3>
-            </div>
-            <div className="flex shrink-0 items-center">
-              <div className="flex flex-col md:hidden">
-                <button className="p-0.5 text-ink-3 disabled:opacity-30" disabled={isStart} onClick={() => onMove(-1)} aria-label="Move up">
-                  <ChevronUp className="size-4" />
-                </button>
-                <button className="p-0.5 text-ink-3 disabled:opacity-30" disabled={isEnd} onClick={() => onMove(1)} aria-label="Move down">
-                  <ChevronDown className="size-4" />
-                </button>
-              </div>
-              <button className="btn-ghost btn-sm !px-2" onClick={onEdit} aria-label={`Edit ${stop.name}`}>
-                <Pencil className="size-4" />
+
+        {open && (
+          <div className="pb-3 pl-[58px] pr-3 animate-in">
+            {(stop.arrival || stop.departure) && (
+              <dl className="grid grid-cols-2 gap-2 text-sm">
+                {stop.arrival && (
+                  <div className="rounded-lg bg-white px-3 py-2">
+                    <dt className="text-[11px] font-semibold text-ink-3">Arrive</dt>
+                    <dd className="font-semibold">{formatDateTime(stop.arrival)}</dd>
+                  </div>
+                )}
+                {stop.departure && (
+                  <div className="rounded-lg bg-white px-3 py-2">
+                    <dt className="text-[11px] font-semibold text-ink-3">Leave</dt>
+                    <dd className="font-semibold">{formatDateTime(stop.departure)}</dd>
+                  </div>
+                )}
+              </dl>
+            )}
+            {stop.notes && <p className="mt-2.5 whitespace-pre-line text-sm text-ink-2">{stop.notes}</p>}
+
+            <div className="mt-3 flex flex-wrap items-center gap-1.5">
+              <button className="btn-outline btn-sm bg-white" onClick={onEdit}>
+                <Pencil className="size-3.5" /> Edit
               </button>
-              <button className="btn-ghost btn-sm !px-2 hover:!text-red-600" onClick={onDelete} aria-label={`Remove ${stop.name}`}>
+              <button className="btn-ghost btn-sm !px-2.5" disabled={isStart} onClick={() => onMove(-1)} aria-label={`Move ${stop.name} earlier`}>
+                <ArrowUp className="size-4" />
+              </button>
+              <button className="btn-ghost btn-sm !px-2.5" disabled={isEnd} onClick={() => onMove(1)} aria-label={`Move ${stop.name} later`}>
+                <ArrowDown className="size-4" />
+              </button>
+              <button className="btn-ghost btn-sm ml-auto !px-2.5 hover:!text-red-600" onClick={onDelete} aria-label={`Remove ${stop.name}`}>
                 <Trash className="size-4" />
               </button>
-              <button className="btn-ghost btn-sm hidden cursor-grab touch-none !px-1.5 active:cursor-grabbing md:inline-flex" {...attributes} {...listeners} aria-label={`Drag ${stop.name}`}>
-                <GripVertical className="size-4" />
-              </button>
             </div>
-          </div>
-          {(stop.arrival || stop.departure || dur) && (
-            <p className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-ink-2">
-              <Clock className="size-3.5 text-ink-3" />
-              {stop.arrival && <span>Arrive {formatDateTime(stop.arrival)}</span>}
-              {stop.departure && <span>Leave {formatDateTime(stop.departure)}</span>}
-              {dur && <span className="chip h-6 bg-marigold-50 text-marigold-700">{dur}</span>}
+            <StopGuidePanel stop={stop} prev={prev} next={next} />
+            <p className="mt-2 text-[11px] text-ink-3">
+              Last edited by {stop.updatedBy}, {timeAgo(stop.updatedAt)}
             </p>
-          )}
-          {stop.notes && <p className="mt-2 whitespace-pre-line text-sm text-ink-2">{stop.notes}</p>}
-          <p className="mt-2 text-[11px] text-ink-3">
-            Edited by {stop.updatedBy}, {timeAgo(stop.updatedAt)}
-          </p>
-          <StopGuidePanel stop={stop} prev={prev} next={next} />
-        </div>
+          </div>
+        )}
       </div>
     </li>
   );

@@ -18,7 +18,7 @@ const RouteMap = dynamic(() => import("@/components/route-map").then((m) => m.Ro
 const dayOf = (local: string | null) => (local ? local.slice(0, 10) : null);
 
 /** Where the group is (or heads next) today, from the stops' arrival/departure dates. */
-function currentStopIndex(stops: Stop[], today: string): { idx: number; label: string } | null {
+export function currentStopIndex(stops: Stop[], today: string): { idx: number; label: string } | null {
   // On a travel day two stops overlap (leave one, reach the next): the later stop wins.
   let lastArrived = -1;
   let here = -1;
