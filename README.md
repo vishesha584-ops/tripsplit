@@ -4,7 +4,8 @@ Plan a group trip together and split the costs fairly. TripSplit is a real-time,
 
 Built for **GDG IIT Patna × Hack2Skill: TripSplit**.
 
-- **Live demo:** _add your deployed URL here_
+- **Live demo:** https://tripsplit-pied.vercel.app
+- **Source:** https://github.com/vishesha584-ops/tripsplit
 - **Try it:** open the site and tap **Open the Rajasthan demo**. It pre-fills the sample scenario from the problem statement. Open the invite link in a second browser (or on your phone), claim "Neha", and watch changes sync live.
 
 ## Features
@@ -83,7 +84,7 @@ npm run dev
 ### Firebase project (about 5 minutes)
 1. Create a project at <https://console.firebase.google.com>.
 2. **Build → Firestore Database → Create database** (production mode).
-3. **Build → Authentication → Sign-in method:** enable **Anonymous**, and optionally **Google**.
+3. **Build → Authentication → Sign-in method:** enable **Anonymous**, and optionally **Google** (or run `npx firebase-tools deploy --only auth`, which enables Anonymous from `firebase.json`).
 4. **Project settings → Your apps → Web app:** copy the config values into `.env.local`.
 5. Deploy the rules: `npx firebase-tools login && npx firebase-tools deploy --only firestore:rules --project <your-project-id>`.
 6. When deployed (e.g. Vercel), add your domain under **Authentication → Settings → Authorized domains**.
