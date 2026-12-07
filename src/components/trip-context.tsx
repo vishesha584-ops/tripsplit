@@ -5,7 +5,7 @@ import { collection, doc, limit, onSnapshot, orderBy, query } from "firebase/fir
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { db } from "@/lib/firebase";
 import { sortStops } from "@/lib/db";
-import type { Activity, Expense, Member, Payment, Poll, Stop, Trip } from "@/lib/types";
+import type { Activity, DayPlan, Expense, Member, Payment, Poll, Stop, Trip } from "@/lib/types";
 import { useAuth } from "./auth";
 
 export interface TripState {
@@ -17,6 +17,7 @@ export interface TripState {
   payments: Payment[];
   activity: Activity[];
   polls: Poll[];
+  plans: DayPlan[];
   loading: boolean;
   error: string | null;
   notMember: boolean;
@@ -40,6 +41,7 @@ export function TripProvider({ tripId, children }: { tripId: string; children: R
   const [payments, setPayments] = useState<Payment[]>([]);
   const [activity, setActivity] = useState<Activity[]>([]);
   const [polls, setPolls] = useState<Poll[]>([]);
+  const [plans, setPlans] = useState<DayPlan[]>([]);
   const [loaded, setLoaded] = useState<Record<string, boolean>>({});
   const [pendingMap, setPendingMap] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
@@ -118,6 +120,9 @@ export function TripProvider({ tripId, children }: { tripId: string; children: R
       ),
       sub<Payment>("payments", query(c("payments"), orderBy("createdAt", "desc")), setPayments),
       sub<Activity>("activity", query(c("activity"), orderBy("at", "desc"), limit(60)), setActivity),
+      sub<DayPlan>("plans", query(c("plans"), orderBy("date")), (r) =>
+        setPlans(r.sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? "99").localeCompare(b.time ?? "99") || a.createdAt - b.createdAt)),
+      ),
       sub<Poll>("polls", query(c("polls"), orderBy("createdAt", "desc"), limit(40)), setPolls),
     ];
     return () => unsubs.forEach((u) => u());
@@ -136,6 +141,7 @@ export function TripProvider({ tripId, children }: { tripId: string; children: R
       payments,
       activity,
       polls,
+      plans,
       loading: !user || !tripLoaded || (!notFound && !loaded.members) || (isMember && !memberDataLoaded),
       error,
       notMember: !!trip && !isMember,
@@ -145,7 +151,7 @@ export function TripProvider({ tripId, children }: { tripId: string; children: R
       isAdmin: !!(user && trip?.adminUids?.includes(user.uid)),
       memberById,
     };
-  }, [tripId, trip, members, stops, expenses, payments, activity, polls, loaded, error, isMember, notFound, pendingMap, user, tripLoaded]);
+  }, [tripId, trip, members, stops, expenses, payments, activity, polls, plans, loaded, error, isMember, notFound, pendingMap, user, tripLoaded]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

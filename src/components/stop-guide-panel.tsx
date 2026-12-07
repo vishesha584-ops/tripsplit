@@ -7,7 +7,7 @@ import { cacheStopGuide, updateStop } from "@/lib/db";
 import { groupInterests } from "@/lib/explore";
 import { auth } from "@/lib/firebase";
 import { guideKey, type StopGuide, type StopGuideContent } from "@/lib/stop-guide";
-import type { Stop } from "@/lib/types";
+import type { Member, Stop, Trip } from "@/lib/types";
 import { useAuth } from "./auth";
 import { stayDuration } from "./stop-sheet";
 import { useTrip } from "./trip-context";
@@ -17,6 +17,33 @@ import { Skeleton } from "./ui";
  * AI suggestions for one stop: places, food, tips. Generated once on request and cached on the
  * stop, so the whole group reads the same guide without paying for another call.
  */
+/** Ask the AI for a stop's guide and cache it on the stop for the whole group. */
+export async function requestStopGuide(o: { trip: Trip; members: Member[]; tripId: string; actorName: string; stop: Stop; prev: Stop | null; next: Stop | null }) {
+  const { trip, members, tripId, actorName, stop, prev, next } = o;
+  const token = await auth().currentUser?.getIdToken();
+  const res = await fetch("/api/stop-guide", {
+    method: "POST",
+    headers: { "content-type": "application/json", authorization: `Bearer ${token ?? ""}` },
+    body: JSON.stringify({
+      place: stop.name,
+      region: stop.placeLabel ?? null,
+      tripName: trip.name,
+      prev: prev?.name ?? null,
+      next: next?.name ?? null,
+      arrival: stop.arrival,
+      departure: stop.departure,
+      stay: stayDuration(stop) || null,
+      groupSize: members.length,
+      interests: groupInterests(members).map((i) => i.id),
+    }),
+  });
+  const data = (await res.json().catch(() => ({}))) as { guide?: StopGuideContent; provider?: string; error?: string };
+  if (!res.ok || !data.guide) throw new Error(data.error ?? "AI suggestions are unavailable right now.");
+  const saved: StopGuide = { ...data.guide, key: guideKey(stop), generatedAt: Date.now(), generatedBy: actorName, provider: data.provider ?? "AI" };
+  await cacheStopGuide(tripId, stop.id, saved);
+  return saved;
+}
+
 export function StopGuidePanel({ stop, prev, next }: { stop: Stop; prev: Stop | null; next: Stop | null }) {
   const { trip, members, tripId } = useTrip();
   const { actor } = useAuth();
@@ -31,27 +58,7 @@ export function StopGuidePanel({ stop, prev, next }: { stop: Stop; prev: Stop | 
     setBusy(true);
     setError(null);
     try {
-      const token = await auth().currentUser?.getIdToken();
-      const res = await fetch("/api/stop-guide", {
-        method: "POST",
-        headers: { "content-type": "application/json", authorization: `Bearer ${token ?? ""}` },
-        body: JSON.stringify({
-          place: stop.name,
-          region: stop.placeLabel ?? null,
-          tripName: trip.name,
-          prev: prev?.name ?? null,
-          next: next?.name ?? null,
-          arrival: stop.arrival,
-          departure: stop.departure,
-          stay: stayDuration(stop) || null,
-          groupSize: members.length,
-          interests: groupInterests(members).map((i) => i.id),
-        }),
-      });
-      const data = (await res.json().catch(() => ({}))) as { guide?: StopGuideContent; provider?: string; error?: string };
-      if (!res.ok || !data.guide) throw new Error(data.error ?? "AI suggestions are unavailable right now.");
-      const saved: StopGuide = { ...data.guide, key: guideKey(stop), generatedAt: Date.now(), generatedBy: actor.name, provider: data.provider ?? "AI" };
-      await cacheStopGuide(tripId, stop.id, saved);
+      await requestStopGuide({ trip, members, tripId, actorName: actor.name, stop, prev, next });
     } catch (e) {
       setError((e as Error).message || "AI suggestions are unavailable right now.");
     } finally {

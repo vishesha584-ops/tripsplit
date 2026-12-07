@@ -113,6 +113,19 @@ export interface ExpenseFx {
   rateMicro: number; // trip-currency units per 1 unit of `currency`, x 1,000,000 (integer)
 }
 
+/** Something the group plans to do on a day ("Amber Fort, 9:00"). Shared and live. */
+export interface DayPlan {
+  id: string;
+  date: string; // YYYY-MM-DD
+  time: string | null; // HH:MM, or null for "any time"
+  title: string;
+  note: string | null;
+  stopId: string | null; // where it happens, if known
+  done: boolean;
+  createdBy: string; // display name
+  createdAt: number;
+}
+
 /** A group decision. Votes are keyed by auth uid so each person can only change their own vote. */
 export interface Poll {
   id: string;

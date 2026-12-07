@@ -29,7 +29,7 @@ import { db } from "./firebase";
 import { splitEqual } from "./engine";
 import type { ExploreCache } from "./explore";
 import type { StopGuide } from "./stop-guide";
-import type { Activity, Category, Expense, ExpenseFx, Member, Payment, Poll, Stop, StopLeg, TravelMode, Trip } from "./types";
+import type { Activity, Category, DayPlan, Expense, ExpenseFx, Member, Payment, Poll, Stop, StopLeg, TravelMode, Trip } from "./types";
 
 export class ConflictError extends Error {
   constructor(msg = "Someone else changed this while you were editing. Review their version and try again.") {
@@ -558,6 +558,25 @@ export async function createDemoTrip(actor: Actor) {
   ] as const) {
     b.set(doc(sub(d, tripId, "activity")), { text: t, kind, by, at: now - ago * 3600_000 } satisfies Omit<Activity, "id">);
   }
+  // A day-by-day plan; days already behind us are ticked off.
+  for (const [n, time, title, done] of [
+    [1, "12:30", "Lunch at LMB, Johari Bazaar", true],
+    [1, "17:30", "Hawa Mahal at sunset", true],
+    [1, "20:00", "Dinner at Chokhi Dhani", true],
+    [2, "09:00", "Amber Fort (go early, beat the heat)", true],
+    [2, "13:30", "City Palace and Jantar Mantar", true],
+    [2, null, "Block-print shopping at Bapu Bazaar", true],
+    [3, "12:30", "Ajmer Sharif Dargah", true],
+    [3, "19:00", "Evening aarti at Pushkar ghats", true],
+    [4, "06:30", "Sunrise camel safari", true],
+    [4, "16:00", "Savitri Temple hill walk", false],
+    [5, "16:30", "Lake Pichola boat ride", false],
+    [5, "19:30", "Dinner at Ambrai Ghat", false],
+    [6, "10:00", "City Palace, Udaipur", false],
+    [6, "19:00", "Dharohar dance show at Bagore ki Haveli", false],
+  ] as const) {
+    b.set(doc(sub(d, tripId, "plans")), { date: day(n), time, title, note: null, stopId: null, done, createdBy: n % 2 ? "Riya" : actor.name || "Aman", createdAt: now - (7 - n) * 3600_000 } satisfies Omit<DayPlan, "id">);
+  }
   // Rename creator for the story while keeping their real account linked.
   b.update(doc(sub(d, tripId, "members"), aman), { name: actor.name || "Aman" });
   await b.commit();
@@ -608,4 +627,36 @@ export async function setPollClosed(tripId: string, poll: Poll, closed: boolean,
 
 export async function deletePoll(tripId: string, pollId: string) {
   await deleteDoc(doc(sub(db(), tripId, "polls"), pollId));
+}
+
+/* ------------------------------------------------------------------ */
+/* Day plans: what the group does each day                            */
+/* ------------------------------------------------------------------ */
+
+export async function addDayPlan(tripId: string, p: { date: string; time: string | null; title: string; note?: string | null; stopId?: string | null }, actor: Actor) {
+  const d = db();
+  const ref = doc(sub(d, tripId, "plans"));
+  const b = writeBatch(d);
+  b.set(ref, {
+    date: p.date,
+    time: p.time || null,
+    title: p.title.trim(),
+    note: p.note?.trim() || null,
+    stopId: p.stopId ?? null,
+    done: false,
+    createdBy: actor.name,
+    createdAt: Date.now(),
+  } satisfies Omit<DayPlan, "id">);
+  const a = activity(d, tripId, `planned ${p.title.trim()}${p.time ? ` at ${p.time}` : ""}`, "route", actor.name);
+  b.set(a.ref, a.data);
+  await b.commit();
+}
+
+/** Field-level updates, so ticking one item never clobbers someone editing another. */
+export async function updateDayPlan(tripId: string, id: string, patch: Partial<Pick<DayPlan, "done" | "time" | "title" | "note">>) {
+  await updateDoc(doc(sub(db(), tripId, "plans"), id), patch);
+}
+
+export async function deleteDayPlan(tripId: string, id: string) {
+  await deleteDoc(doc(sub(db(), tripId, "plans"), id));
 }

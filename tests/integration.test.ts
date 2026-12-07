@@ -143,6 +143,21 @@ describe("TripSplit against the emulator", () => {
     expect(saved.fx).toEqual({ currency: "USD", amount: 4500, rateMicro: 93_155_299 });
   });
 
+  it("day plans: members add and tick off together; outsiders can't", async () => {
+    const { collection, getDocs, doc, updateDoc } = await import("firebase/firestore");
+    await riya.db.addDayPlan(tripId, { date: "2026-01-02", time: "09:00", title: "Amber Fort" }, actor(riya));
+    await neha.db.addDayPlan(tripId, { date: "2026-01-02", time: null, title: "Bapu Bazaar" }, actor(neha));
+    const rows = (await getDocs(collection(aman.fb.db(), "trips", tripId, "plans"))).docs;
+    expect(rows.map((d) => d.data().title).sort()).toEqual(["Amber Fort", "Bapu Bazaar"]);
+    // Two people tick different items at the same time: both stick.
+    await Promise.all(rows.map((d, i) => (i ? aman : riya).db.updateDayPlan(tripId, d.id, { done: true })));
+    const after = (await getDocs(collection(neha.fb.db(), "trips", tripId, "plans"))).docs.map((d) => d.data().done);
+    expect(after).toEqual([true, true]);
+    await expect(stranger.db.addDayPlan(tripId, { date: "2026-01-02", time: null, title: "spam" }, actor(stranger))).rejects.toThrow();
+    // Only the plan fields can change (no rewriting who added it).
+    await expect(updateDoc(doc(riya.fb.db(), "trips", tripId, "plans", rows[0].id), { createdBy: "someone else" })).rejects.toThrow();
+  });
+
   it("locks expenses once the admin closes the trip", async () => {
     await aman.db.setTripStatus(tripId, "closed", actor(aman));
     await expect(

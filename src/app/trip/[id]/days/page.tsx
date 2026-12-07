@@ -1,44 +1,37 @@
 "use client";
 import clsx from "clsx";
-import { BedDouble, CalendarX, MapPin, MoveRight, UserRoundMinus, UserRoundPlus } from "lucide-react";
+import { BedDouble, CalendarX, Check, ChevronRight, MapPin } from "lucide-react";
 import Link from "next/link";
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { DaySheet, clock, dayHeadline } from "@/components/day-sheet";
 import { PLAN_NAV, SubNav } from "@/components/sub-nav";
 import { useTrip } from "@/components/trip-context";
-import { Avatar, EmptyState, MODE_META, formatDay } from "@/components/ui";
+import { EmptyState, MODE_META, formatDay } from "@/components/ui";
 import { todayISO } from "@/lib/db";
-import { formatDuration } from "@/lib/geo";
-import { buildItinerary, type ItineraryEvent } from "@/lib/itinerary";
+import { buildItinerary } from "@/lib/itinerary";
 import { formatMoney } from "@/lib/money";
 
-const clock = (t: string | null) => {
-  if (!t) return "";
-  const [h, m] = t.split(":").map(Number);
-  return `${((h + 11) % 12) + 1}:${String(m).padStart(2, "0")} ${h < 12 ? "am" : "pm"}`;
-};
-
 export default function DaysPage() {
-  const { trip, stops, members, expenses, tripId } = useTrip();
+  const { trip, stops, members, expenses, plans, tripId } = useTrip();
   const { days, undated } = useMemo(() => buildItinerary(trip!.startDate, trip!.endDate, stops, members, expenses), [trip, stops, members, expenses]);
   const today = todayISO();
   const todayRef = useRef<HTMLLIElement>(null);
+  const [openDate, setOpenDate] = useState<string | null>(null);
+  const openDay = days.find((d) => d.date === openDate) ?? null; // always the live version
   const cur = trip!.currency;
 
-  // Open on today during the trip.
   useEffect(() => {
-    todayRef.current?.scrollIntoView({ block: "start", behavior: "instant" as ScrollBehavior });
+    todayRef.current?.scrollIntoView({ block: "center", behavior: "instant" as ScrollBehavior });
   }, []);
 
-  const noDates = stops.length > 0 && undated.length === stops.length;
+  const noDates = stops.length > 0 && undated.length === stops.length && plans.length === 0;
 
   return (
     <div className="mx-auto max-w-2xl">
       <SubNav items={PLAN_NAV} />
       <div className="mb-5">
         <h2 className="font-display text-2xl font-bold">Day by day</h2>
-        <p className="mt-0.5 text-sm text-ink-2">
-          {days.length} days, {formatDay(trip!.startDate)} to {formatDay(trip!.endDate)}. Built from your route times, who&apos;s on the trip and what was spent.
-        </p>
+        <p className="mt-0.5 text-sm text-ink-2">Tap a day to see its full schedule, add plans and get ideas. Everyone sees changes live.</p>
       </div>
 
       {noDates ? (
@@ -55,43 +48,79 @@ export default function DaysPage() {
           {days.map((d) => {
             const isToday = d.date === today;
             const past = d.date < today;
+            const dayPlans = plans.filter((p) => p.date === d.date);
+            const done = dayPlans.filter((p) => p.done).length;
+            const travel = d.events.find((e) => e.kind === "travel");
+            // A peek at the day: timed items first, travel and plans together.
+            const peek = [
+              ...d.events.filter((e) => e.kind === "leave" || e.kind === "arrive").map((e) => ({ t: e.time, text: e.kind === "leave" ? `Leave ${e.stop.name}` : `Arrive in ${e.stop.name}`, done: false, plan: false })),
+              ...dayPlans.map((p) => ({ t: p.time, text: p.title, done: p.done, plan: true })),
+            ].sort((a, b) => (a.t ?? "99").localeCompare(b.t ?? "99"));
             return (
-              <li
-                key={d.date}
-                ref={isToday ? todayRef : undefined}
-                className={clsx("scroll-mt-32 rounded-2xl bg-white ring-1 transition", isToday ? "ring-2 ring-marigold-400" : "ring-line", past && !isToday && "opacity-75")}
-              >
-                <div className="flex items-baseline gap-3 px-4 pt-4 sm:px-5">
-                  <span className="font-display text-[28px] font-bold leading-none tnum text-ink">{d.dayNo}</span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-bold">
-                      {formatDay(d.date, { weekday: "long", day: "numeric", month: "short" })}
-                      {isToday && <span className="chip ml-2 h-5 bg-marigold-500 px-2 text-[10px] text-ink">Today</span>}
+              <li key={d.date} ref={isToday ? todayRef : undefined}>
+                <button
+                  onClick={() => setOpenDate(d.date)}
+                  className={clsx(
+                    "group w-full rounded-2xl bg-white p-4 text-left ring-1 transition hover:shadow-card sm:p-5",
+                    isToday ? "ring-2 ring-marigold-400" : "ring-line hover:ring-ink/20",
+                  )}
+                >
+                  <div className="flex items-start gap-4">
+                    {/* Day number: the calendar page */}
+                    <span className={clsx("flex w-12 shrink-0 flex-col items-center rounded-xl py-1.5", isToday ? "bg-marigold-500 text-ink" : past ? "bg-surface text-ink-3" : "bg-ink text-white")}>
+                      <span className="text-[10px] font-semibold leading-none opacity-80">Day</span>
+                      <span className="font-display text-2xl font-bold leading-tight tnum">{d.dayNo}</span>
                     </span>
-                    {d.overnight && <span className="block text-xs text-ink-3">Night in {d.overnight.name}</span>}
+                    <span className="min-w-0 flex-1">
+                      <span className="flex items-center gap-2 text-xs font-semibold text-ink-3">
+                        {formatDay(d.date, { weekday: "short", day: "numeric", month: "short" })}
+                        {isToday && <span className="chip h-5 bg-marigold-100 px-2 text-[10px] text-marigold-700">Today</span>}
+                      </span>
+                      <span className="font-display block text-lg font-bold leading-snug">{dayHeadline(d)}</span>
+                      {travel && travel.kind === "travel" && (
+                        <span className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-2">
+                          {(() => {
+                            const M = MODE_META[travel.mode];
+                            return <M.Icon className="size-3.5" style={{ color: M.color }} />;
+                          })()}
+                          {MODE_META[travel.mode].label.split(" /")[0]}
+                          {travel.minutes ? `, ${Math.floor(travel.minutes / 60)}h ${travel.minutes % 60}m` : ""}
+                        </span>
+                      )}
+                    </span>
+                    <ChevronRight className="mt-6 size-5 shrink-0 text-ink-3 transition group-hover:translate-x-0.5" />
+                  </div>
+
+                  {peek.length > 0 && (
+                    <ul className="mt-3 space-y-1 pl-16">
+                      {peek.slice(0, 3).map((x, i) => (
+                        <li key={i} className="flex items-center gap-2 text-[13px]">
+                          <span className="w-14 shrink-0 text-xs font-semibold text-ink-3 tnum">{x.t ? clock(x.t) : ""}</span>
+                          {x.plan && x.done && <Check className="size-3.5 shrink-0 text-pos" strokeWidth={3} />}
+                          <span className={clsx("truncate", x.done ? "text-ink-3 line-through" : "font-medium text-ink")}>{x.text}</span>
+                        </li>
+                      ))}
+                      {peek.length > 3 && <li className="text-xs font-semibold text-brand-600">+{peek.length - 3} more</li>}
+                    </ul>
+                  )}
+
+                  <span className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-line pt-2.5 pl-16 text-xs text-ink-2">
+                    {dayPlans.length > 0 ? (
+                      <span>
+                        {dayPlans.length} {dayPlans.length === 1 ? "plan" : "plans"}
+                        {done > 0 && `, ${done} done`}
+                      </span>
+                    ) : (
+                      <span className="text-brand-600">Nothing planned yet</span>
+                    )}
+                    {d.spend > 0 && <span className="font-semibold text-ink tnum">{formatMoney(d.spend, cur)} spent</span>}
+                    {d.overnight && (
+                      <span className="flex items-center gap-1">
+                        <BedDouble className="size-3.5 text-ink-3" /> {d.overnight.name}
+                      </span>
+                    )}
                   </span>
-                  {d.spend > 0 && <span className="text-sm font-bold tnum">{formatMoney(d.spend, cur)}</span>}
-                </div>
-
-                <ul className="mt-3 px-4 pb-1 sm:px-5">
-                  {d.events.length === 0 && <li className="pb-3 text-sm text-ink-3">{d.overnight ? `Free day in ${d.overnight.name}` : "Nothing planned yet"}</li>}
-                  {d.events.map((e, i) => (
-                    <Event key={i} e={e} last={i === d.events.length - 1} />
-                  ))}
-                </ul>
-
-                {d.expenses.length > 0 && (
-                  <Link
-                    href={`/trip/${tripId}/expenses`}
-                    className="flex items-center gap-2 border-t border-line px-4 py-2.5 text-xs text-ink-2 transition hover:bg-surface/60 sm:px-5"
-                  >
-                    <span className="min-w-0 flex-1 truncate">
-                      {d.expenses.length} {d.expenses.length === 1 ? "expense" : "expenses"}: {d.expenses.slice(0, 3).map((x) => x.title).join(", ")}
-                      {d.expenses.length > 3 ? " and more" : ""}
-                    </span>
-                    <MoveRight className="size-3.5 shrink-0 text-ink-3" />
-                  </Link>
-                )}
+                </button>
               </li>
             );
           })}
@@ -107,58 +136,8 @@ export default function DaysPage() {
           </span>
         </p>
       )}
+
+      <DaySheet day={openDay} onClose={() => setOpenDate(null)} />
     </div>
   );
-}
-
-/** One line of the day: a dot on a thin line, like the route's transit line. */
-function Event({ e, last }: { e: ItineraryEvent; last: boolean }) {
-  const { memberById } = useTrip();
-  if (e.kind === "travel") {
-    const M = MODE_META[e.mode];
-    return (
-      <li className="relative flex items-center gap-3 py-1 pl-[3px]">
-        <span className="h-7 w-[5px] shrink-0 rounded-full" style={{ background: M.color }} aria-hidden />
-        <span className="flex items-center gap-1.5 text-xs font-semibold text-ink-2">
-          <M.Icon className="size-3.5" style={{ color: M.color }} /> {M.label.split(" /")[0]}
-          {e.minutes ? (
-            <span className="font-medium text-ink-3 tnum">
-              {e.estimate ? "about " : ""}
-              {formatDuration(e.minutes)}, {e.km?.toLocaleString("en-IN")} km
-            </span>
-          ) : null}
-        </span>
-      </li>
-    );
-  }
-  const row = (icon: React.ReactNode, text: React.ReactNode, time?: string | null, sub?: string | null) => (
-    <li className={clsx("flex items-start gap-3", last ? "pb-4" : "pb-2.5")}>
-      <span className="mt-0.5 flex size-[11px] shrink-0 items-center justify-center">{icon}</span>
-      <span className="min-w-0 flex-1 -mt-1">
-        <span className="block text-[15px] font-semibold leading-snug">{text}</span>
-        {sub && <span className="block truncate text-xs text-ink-3">{sub}</span>}
-      </span>
-      {time && <span className="-mt-0.5 text-xs font-semibold text-ink-2 tnum">{clock(time)}</span>}
-    </li>
-  );
-  const dot = (filled: boolean) => <span className={clsx("size-[11px] rounded-full border-[3px] border-ink", filled ? "bg-ink" : "bg-white")} />;
-  switch (e.kind) {
-    case "arrive":
-      return row(dot(true), <>Arrive in {e.stop.name}</>, e.time, e.stop.notes || e.stop.stayNote);
-    case "leave":
-      return row(dot(false), <>Leave {e.stop.name}</>, e.time);
-    case "stay":
-      return row(<BedDouble className="size-4 text-brand-600" />, <>In {e.stop.name}</>, null, e.stop.notes || null);
-    case "join":
-      return row(
-        <UserRoundPlus className="size-4 text-pos" />,
-        <span className="inline-flex items-center gap-1.5">
-          <Avatar member={memberById[e.member.id]} size={18} /> {e.member.name} joins the trip
-        </span>,
-        null,
-        "Charged for expenses from today",
-      );
-    case "lastDay":
-      return row(<UserRoundMinus className="size-4 text-neg" />, <>{e.member.name}&apos;s last day</>, null, "Not charged for expenses after today");
-  }
 }
