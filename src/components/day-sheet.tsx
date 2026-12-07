@@ -142,7 +142,7 @@ function DayContent({ day, onClose }: { day: ItineraryDay; onClose: () => void }
             <form onSubmit={submit} className="mt-2 flex gap-2">
               <input type="time" value={time} onChange={(e) => setTime(e.target.value)} className="input h-11 w-[116px] shrink-0 px-2.5 text-sm" aria-label="Time (optional)" />
               <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} className="input h-11 min-w-0" placeholder="Add a plan" aria-label="What's the plan?" />
-              <button className="btn-primary h-11 shrink-0 !px-3.5" disabled={!title.trim() || adding} aria-label="Add to day">
+              <button className="btn-primary h-11 shrink-0 !px-3.5" disabled={!title.trim() || adding} aria-label="Add plan">
                 {adding ? <Spinner /> : <Plus className="size-4" />}
               </button>
             </form>
