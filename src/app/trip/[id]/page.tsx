@@ -3,6 +3,7 @@ import clsx from "clsx";
 import { Activity as ActivityIcon, ArrowRight, CalendarDays, Lock, Receipt, Route, Users } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
+import { RouteOverview } from "@/components/route-overview";
 import { BalanceList, SettlementList, useLedger } from "@/components/balances";
 import { useTrip } from "@/components/trip-context";
 import { useTripUI } from "@/components/trip-ui";
@@ -89,6 +90,8 @@ export default function Overview() {
             </Link>
           ))}
         </div>
+
+        <RouteOverview tripId={tripId} stops={stops} startDate={trip!.startDate} endDate={trip!.endDate} />
 
         {/* Balances */}
         <section className="card p-4 sm:p-5">
