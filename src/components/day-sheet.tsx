@@ -5,7 +5,7 @@ import clsx from "clsx";
 import { BedDouble, Check, Lightbulb, Plus, Receipt, RefreshCw, Sparkles, Trash, UserRoundMinus, UserRoundPlus, UtensilsCrossed } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { addDayPlan, deleteDayPlan, updateDayPlan } from "@/lib/db";
+import { addDayPlan, deleteDayPlan } from "@/lib/db";
 import { isActiveOn } from "@/lib/engine";
 import { formatDuration } from "@/lib/geo";
 import type { ItineraryDay, ItineraryEvent } from "@/lib/itinerary";
@@ -108,7 +108,6 @@ function DayContent({ day, onClose }: { day: ItineraryDay; onClose: () => void }
   ].sort((a, b) => a.rank - b.rank || (a.time ?? "99:99").localeCompare(b.time ?? "99:99"));
   const timed = rows.filter((r) => r.rank === 0 || r.time);
   const anytime = rows.filter((r) => r.rank === 1 && !r.time);
-  const done = dayPlans.filter((p) => p.done).length;
 
   return (
     <Sheet open onClose={onClose} title={`Day ${day.dayNo}, ${formatDay(day.date, { weekday: "long", day: "numeric", month: "short" })}`} wide>
@@ -119,7 +118,7 @@ function DayContent({ day, onClose }: { day: ItineraryDay; onClose: () => void }
         <section>
           <div className="mb-2 flex items-baseline justify-between">
             <h3 className="font-bold">Schedule</h3>
-            {dayPlans.length > 0 && <span className="text-xs font-semibold text-ink-3">{done} of {dayPlans.length} done</span>}
+            {dayPlans.length > 0 && <span className="text-xs font-semibold text-ink-3">{dayPlans.length} {dayPlans.length === 1 ? "plan" : "plans"}</span>}
           </div>
           {rows.length === 0 ? (
             <p className="rounded-xl bg-surface px-3 py-3 text-sm text-ink-2">Nothing planned yet. Add the first thing below, or pick from the ideas.</p>
@@ -274,22 +273,16 @@ function RouteLine({ e }: { e: ItineraryEvent }) {
 
 function PlanLine({ plan, locked }: { plan: DayPlan; locked: boolean }) {
   const { tripId } = useTrip();
-  const toggle = () => updateDayPlan(tripId, plan.id, { done: !plan.done }).catch(() => toast.error("Couldn't update. Check your connection."));
   const remove = () => deleteDayPlan(tripId, plan.id).catch(() => toast.error("Couldn't remove it."));
   return (
     <div className="group flex items-start gap-3 px-3 py-2.5">
       <span className="w-[62px] shrink-0 pt-0.5 text-right text-xs font-semibold text-ink-2 tnum">{clock(plan.time)}</span>
-      <button
-        onClick={toggle}
-        disabled={locked}
-        aria-pressed={plan.done}
-        aria-label={plan.done ? `Mark ${plan.title} as not done` : `Mark ${plan.title} as done`}
-        className={clsx("mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-md border-2 transition", plan.done ? "border-pos bg-pos text-white" : "border-line hover:border-ink-3")}
-      >
-        {plan.done && <Check className="size-3.5" strokeWidth={3} />}
-      </button>
+      {/* a plan: a marigold stop on the day's line */}
+      <span className="flex size-5 shrink-0 items-center justify-center pt-0.5" aria-hidden>
+        <span className="size-2.5 rounded-full bg-marigold-500" />
+      </span>
       <span className="min-w-0 flex-1">
-        <span className={clsx("block text-sm font-semibold", plan.done && "text-ink-3 line-through")}>{plan.title}</span>
+        <span className="block text-sm font-semibold">{plan.title}</span>
         <span className="block truncate text-xs text-ink-3">{plan.note ? plan.note : `Added by ${plan.createdBy}`}</span>
       </span>
       {!locked && (

@@ -1,6 +1,6 @@
 "use client";
 import clsx from "clsx";
-import { BedDouble, CalendarX, Check, ChevronRight, MapPin } from "lucide-react";
+import { BedDouble, CalendarX, ChevronRight, MapPin } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DaySheet, clock, dayHeadline } from "@/components/day-sheet";
@@ -49,12 +49,11 @@ export default function DaysPage() {
             const isToday = d.date === today;
             const past = d.date < today;
             const dayPlans = plans.filter((p) => p.date === d.date);
-            const done = dayPlans.filter((p) => p.done).length;
             const travel = d.events.find((e) => e.kind === "travel");
             // A peek at the day: timed items first, travel and plans together.
             const peek = [
-              ...d.events.filter((e) => e.kind === "leave" || e.kind === "arrive").map((e) => ({ t: e.time, text: e.kind === "leave" ? `Leave ${e.stop.name}` : `Arrive in ${e.stop.name}`, done: false, plan: false })),
-              ...dayPlans.map((p) => ({ t: p.time, text: p.title, done: p.done, plan: true })),
+              ...d.events.filter((e) => e.kind === "leave" || e.kind === "arrive").map((e) => ({ t: e.time, text: e.kind === "leave" ? `Leave ${e.stop.name}` : `Arrive in ${e.stop.name}` })),
+              ...dayPlans.map((p) => ({ t: p.time, text: p.title })),
             ].sort((a, b) => (a.t ?? "99").localeCompare(b.t ?? "99"));
             return (
               <li key={d.date} ref={isToday ? todayRef : undefined}>
@@ -96,8 +95,7 @@ export default function DaysPage() {
                       {peek.slice(0, 3).map((x, i) => (
                         <li key={i} className="flex items-center gap-2 text-[13px]">
                           <span className="w-14 shrink-0 text-xs font-semibold text-ink-3 tnum">{x.t ? clock(x.t) : ""}</span>
-                          {x.plan && x.done && <Check className="size-3.5 shrink-0 text-pos" strokeWidth={3} />}
-                          <span className={clsx("truncate", x.done ? "text-ink-3 line-through" : "font-medium text-ink")}>{x.text}</span>
+                          <span className="truncate font-medium text-ink">{x.text}</span>
                         </li>
                       ))}
                       {peek.length > 3 && <li className="text-xs font-semibold text-brand-600">+{peek.length - 3} more</li>}
@@ -108,7 +106,6 @@ export default function DaysPage() {
                     {dayPlans.length > 0 ? (
                       <span>
                         {dayPlans.length} {dayPlans.length === 1 ? "plan" : "plans"}
-                        {done > 0 && `, ${done} done`}
                       </span>
                     ) : (
                       <span className="text-brand-600">Nothing planned yet</span>

@@ -1,5 +1,5 @@
 "use client";
-import { ArrowRight, BedDouble, Check, UserRoundMinus, UserRoundPlus } from "lucide-react";
+import { ArrowRight, BedDouble, UserRoundMinus, UserRoundPlus } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
 import { todayISO } from "@/lib/db";
@@ -50,7 +50,7 @@ export function TodayCard() {
       .filter((p) => p.date === today)
       .map((p) => ({
         t: p.time ?? "99:99",
-        it: { icon: <Check className={p.done ? "size-3.5 text-pos" : "size-3.5 text-line"} strokeWidth={3} />, text: p.title, time: p.time ? clock(p.time) : "" },
+        it: { icon: <span className="size-2 rounded-full bg-marigold-500" />, text: p.title, time: p.time ? clock(p.time) : "" },
       })),
   ]
     .sort((a, b) => a.t.localeCompare(b.t))
