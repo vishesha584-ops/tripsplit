@@ -31,6 +31,7 @@ export interface StopGuide extends StopGuideContent {
   key: string; // place this was generated for; a changed stop shows "refresh"
   generatedAt: number;
   generatedBy: string;
+  provider?: string; // "Gemini" or "Claude"
 }
 
 export interface StopGuideRequest {

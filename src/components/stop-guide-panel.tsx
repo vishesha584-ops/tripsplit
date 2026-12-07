@@ -46,9 +46,9 @@ export function StopGuidePanel({ stop, prev, next }: { stop: Stop; prev: Stop | 
           groupSize: members.length,
         }),
       });
-      const data = (await res.json().catch(() => ({}))) as { guide?: StopGuideContent; error?: string };
+      const data = (await res.json().catch(() => ({}))) as { guide?: StopGuideContent; provider?: string; error?: string };
       if (!res.ok || !data.guide) throw new Error(data.error ?? "AI suggestions are unavailable right now.");
-      const saved: StopGuide = { ...data.guide, key: guideKey(stop), generatedAt: Date.now(), generatedBy: actor.name };
+      const saved: StopGuide = { ...data.guide, key: guideKey(stop), generatedAt: Date.now(), generatedBy: actor.name, provider: data.provider ?? "AI" };
       await cacheStopGuide(tripId, stop.id, saved);
     } catch (e) {
       setError((e as Error).message || "AI suggestions are unavailable right now.");
@@ -178,7 +178,7 @@ export function StopGuidePanel({ stop, prev, next }: { stop: Stop; prev: Stop | 
 
               <div className="flex items-center justify-between gap-2 text-[11px] text-ink-3">
                 <span>
-                  AI suggestions by Claude, asked by {guide.generatedBy}. Check opening hours and prices locally.
+                  AI suggestions{guide.provider ? ` by ${guide.provider}` : ""}, asked by {guide.generatedBy}. Check opening hours and prices locally.
                 </span>
                 {!stale && (
                   <button className="flex shrink-0 items-center gap-1 font-semibold text-brand-600" onClick={generate} disabled={busy}>
