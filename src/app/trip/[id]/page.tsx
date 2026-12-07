@@ -20,7 +20,8 @@ export default function Overview() {
   const { ledger, transfers } = useLedger();
   const days = useMemo(() => dateRange(trip!.startDate, trip!.endDate), [trip]);
   const [allActivity, setAllActivity] = useState(false);
-  const toVote = me?.uid ? polls.filter((p) => !p.closed && !p.votes[me.uid!]) : [];
+  // Open polls stay on Home (unvoted first) until closed, so you see results come in after voting.
+  const toVote = me?.uid ? polls.filter((p) => !p.closed).sort((a, b) => Number(!!a.votes[me.uid!]) - Number(!!b.votes[me.uid!])) : [];
   const myPays = me ? transfers.filter((t) => t.from === me.id) : [];
   const cur = trip!.currency;
   const total = expenses.reduce((s, e) => s + e.amount, 0);
@@ -85,7 +86,7 @@ export default function Overview() {
             ))}
             {toVote.length > 1 && (
               <Link href={`${base}/people#polls`} className="block px-1 text-sm font-semibold text-brand-600">
-                {toVote.length - 1} more {toVote.length - 1 === 1 ? "poll needs" : "polls need"} your vote
+                {toVote.length - 1} more open {toVote.length - 1 === 1 ? "poll" : "polls"}
               </Link>
             )}
             {myPays.map((t) => (
