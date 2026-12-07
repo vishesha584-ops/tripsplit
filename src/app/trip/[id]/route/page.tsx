@@ -193,8 +193,8 @@ function StationRow({
     <li ref={setNodeRef} style={{ transform: CSS.Transform.toString(transform), transition }} className={clsx("relative", isDragging && "z-20 opacity-90")}>
       {/* Leg from previous stop: a coloured track segment with the travel mode */}
       {!isStart && (
-        <div className="relative flex min-h-[64px] items-center pl-[52px]">
-          <span className="absolute bottom-0 left-[23px] top-0 w-[6px] rounded-full" style={{ background: M.color }} aria-hidden />
+        <div className="relative flex min-h-[64px] items-center pl-6 sm:pl-[52px]">
+          <span className="absolute bottom-0 left-[9px] top-0 w-[5px] rounded-full sm:left-[23px] sm:w-[6px]" style={{ background: M.color }} aria-hidden />
           <div className="relative flex flex-wrap items-center gap-2">
             <button
               onClick={() => setModeOpen((o) => !o)}
@@ -240,16 +240,17 @@ function StationRow({
       )}
 
       {/* Station */}
-      <div className="relative flex items-start gap-3">
-        <div className="relative z-10 flex w-[52px] shrink-0 justify-center pt-3">
+      {/* Thin transit rail on phones so the stop cards get the full width */}
+      <div className="relative flex items-start gap-1.5 sm:gap-3">
+        <div className="relative z-10 flex w-[23px] shrink-0 justify-center pt-4 sm:w-[52px] sm:pt-3">
           <span
             className={clsx(
-              "flex items-center justify-center rounded-full border-[5px] bg-white",
-              isStart || isEnd ? "size-[34px] border-ink" : "size-[26px] border-ink/80",
+              "flex items-center justify-center rounded-full border-[3px] bg-white sm:border-[5px]",
+              isStart || isEnd ? "size-[20px] border-ink sm:size-[34px]" : "size-[16px] border-ink/80 sm:size-[26px]",
             )}
             aria-hidden
           >
-            {(isStart || isEnd) && <span className="size-2 rounded-full bg-marigold-500" />}
+            {(isStart || isEnd) && <span className="size-1.5 rounded-full bg-marigold-500 sm:size-2" />}
           </span>
         </div>
         <div className={clsx("min-w-0 flex-1 rounded-2xl border bg-white p-3.5 transition", isDragging ? "border-brand-300 shadow-pop" : "border-line")}>
@@ -273,7 +274,7 @@ function StationRow({
               <button className="btn-ghost btn-sm !px-2 hover:!text-red-600" onClick={onDelete} aria-label={`Remove ${stop.name}`}>
                 <Trash className="size-4" />
               </button>
-              <button className="btn-ghost btn-sm cursor-grab touch-none !px-1.5 active:cursor-grabbing" {...attributes} {...listeners} aria-label={`Drag ${stop.name}`}>
+              <button className="btn-ghost btn-sm hidden cursor-grab touch-none !px-1.5 active:cursor-grabbing md:inline-flex" {...attributes} {...listeners} aria-label={`Drag ${stop.name}`}>
                 <GripVertical className="size-4" />
               </button>
             </div>
