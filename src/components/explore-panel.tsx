@@ -65,8 +65,10 @@ export function ExplorePanel({ stops }: { stops: Stop[] }) {
   const mine = (me?.interests ?? []) as string[];
   const mix = groupInterests(members);
   const pickedBy = (id: string) => members.filter((m) => m.interests?.includes(id)).map((m) => m.name);
-  const key = exploreKey(stops, mix);
-  const stale = !!cache && cache.key !== key;
+  // Stops added from these suggestions don't make the list out of date; any other route or pick change does.
+  const suggested = new Set((cache?.suggestions ?? []).map((x) => norm(x.name)));
+  const routeStops = stops.filter((x) => !suggested.has(norm(x.name)));
+  const stale = !!cache && cache.key !== exploreKey(routeStops, mix);
   const showPicker = !!me && (editing || mine.length === 0);
 
   const toggle = async (id: InterestId) => {
@@ -265,7 +267,7 @@ export function ExplorePanel({ stops }: { stops: Stop[] }) {
             {cache.suggestions.map((s) => {
               const i = stops.findIndex((x) => x.id === s.stopId);
               const at = stops[i];
-              const next = stops[i + 1];
+              const next = routeStops[routeStops.findIndex((x) => x.id === s.stopId) + 1];
               const added = isAdded(s);
               const where = !at ? "Route changed" : s.kind === "on_the_way" ? `On the way: ${at.name} → ${next?.name ?? "end"}` : `Near ${at.name}`;
               return (

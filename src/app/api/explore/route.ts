@@ -28,10 +28,9 @@ export async function POST(req: Request) {
       mode: clip(s?.mode, 12),
     }));
     if (stops.length < 1 || stops.some((s) => !s.name)) throw new AIError("Add the route's stops first.", 400);
-    const interests = (Array.isArray(body.interests) ? body.interests : [])
-      .filter((i) => isInterest(i?.id))
-      .slice(0, 11)
-      .map((i) => `${interestLabel(i.id)} (${Math.min(Math.max(Number(i.count) || 1, 1), 50)})`);
+    const wanted = (Array.isArray(body.interests) ? body.interests : []).filter((i) => isInterest(i?.id)).slice(0, 11);
+    const wantedIds = new Set<string>(wanted.map((i) => i.id));
+    const interests = wanted.map((i) => `${interestLabel(i.id)} (${Math.min(Math.max(Number(i.count) || 1, 1), 50)})`);
     if (interests.length === 0) throw new AIError("Pick at least one kind of experience.", 400);
 
     const prompt = [
@@ -47,7 +46,8 @@ export async function POST(req: Request) {
     const out = await askAI(ExploreSchema, SYSTEM, prompt);
     // Keep only suggestions that point at a real stop; on_the_way after the last stop makes no sense.
     const suggestions = out.suggestions
-      .map((s) => ({ ...s, afterStop: Math.round(s.afterStop), interests: s.interests.slice(0, 3) }))
+      // Only tag the interests the group actually asked for.
+      .map((s) => ({ ...s, afterStop: Math.round(s.afterStop), interests: s.interests.filter((i) => wantedIds.has(i)).slice(0, 3) }))
       .filter((s) => s.afterStop >= 1 && s.afterStop <= stops.length && s.name.trim())
       .map((s) => (s.kind === "on_the_way" && s.afterStop === stops.length ? { ...s, kind: "near_stop" as const } : s))
       .slice(0, 6);
