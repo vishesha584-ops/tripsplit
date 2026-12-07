@@ -1,36 +1,131 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# TripSplit
 
-## Getting Started
+Plan a group trip together and split the costs fairly. TripSplit is a real-time, multi-user web app for multi-stop trips: everyone edits the same route and expense list live, people can join late or leave early, and when the trip closes the app produces a full cost analysis and the **fewest possible payments** to settle up.
 
-First, run the development server:
+Built for **GDG IIT Patna × Hack2Skill: TripSplit**.
+
+- **Live demo:** _add your deployed URL here_
+- **Try it:** open the site and tap **Open the Rajasthan demo**. It pre-fills the sample scenario from the problem statement. Open the invite link in a second browser (or on your phone), claim "Neha", and watch changes sync live.
+
+## Features
+
+### Core (problem statement §4)
+| Area | What you get |
+|---|---|
+| Trips & groups | Create a trip (name, origin, destination, dates, base currency). Invite people with a **share link, 6-character join code, QR code, WhatsApp or the native share sheet**. The **exact join time is recorded**. Admin and Member roles. |
+| Late joiners & leavers | Each person has a *charged from* day and an optional *last day*. They are left out of expenses outside those days by default. An **admin can explicitly include** them; the expense list marks those overrides. |
+| Route | Origin, destination and any number of stops. **Add, edit, delete, drag-to-reorder, and insert between any two stops.** Each leg has its own mode (car/cab, bus, train, flight, bike, walk). Each stop has arrival/departure times, a stay length worked out from them, and notes. |
+| Expenses | Title, amount, 6 categories, date, payer, split among selected people. **Equal**, **exact amounts** and **by shares** splits. **Pre-booked / fixed costs** can be added before the trip. Rounding to the paisa always adds up to the total. |
+| Live balances | Running net balance for everyone, plus a **day slider** to see balances *as of any day of the trip*. |
+| End-of-trip analysis | Total cost, average per person, biggest day, category chart, day-wise chart, **paid vs. share of costs** chart + table, and a minimised settlement plan. Closing the trip locks expenses (enforced by the database rules). |
+| Real-time collaboration | Every screen streams live from Firestore. A sync indicator shows *Live*, *Syncing…* or *Offline*. |
+
+### Extra features
+1. **UPI settle-up.** Add your UPI ID and others get a *Pay via UPI* button with the amount pre-filled (`upi://pay` deep link).
+2. **Mark as paid / undo.** Record settlement payments; balances and the plan update for everyone.
+3. **Live activity feed.** "Riya added Dinner · ₹2,400", "Aman moved Ajmer in the route", and so on.
+4. **Edit-conflict protection.** If someone saves an expense you're editing, you're warned and can *load their version* or *keep yours*. Nothing is overwritten silently.
+5. **Guest members and claiming seats.** Admins can add friends who don't use the app. When those friends open the invite link they can claim their name and history.
+6. **Balances over time.** A slider replays running balances day by day.
+7. **Offline-first.** Firestore's persistent cache lets you add expenses with no signal; they sync when you reconnect.
+8. **Google sign-in upgrade.** Start with zero friction (anonymous). Linking Google keeps your trips and carries them across devices.
+9. **CSV export and print/PDF** of the summary.
+10. **Search and filters** on expenses (category, "involving me"), grouped by trip day with daily totals and *your share* on every row.
+11. **Mobile-first UI** with a bottom tab bar, quick-add expense button and bottom sheets; adding an expense is amount → title → done.
+
+## Tech stack
+- **Next.js 16** (App Router, React 19, TypeScript) + **Tailwind CSS v4**
+- **Firebase**: Cloud Firestore (real-time listeners, transactions, offline cache), Firebase Auth (anonymous + Google), security rules
+- **Recharts** for charts, **dnd-kit** for drag-to-reorder, **fractional-indexing** for conflict-free ordering, lucide icons, sonner toasts, qrcode.react
+- **Vitest** for unit tests and emulator-backed integration tests
+- Open-source libraries used (declared per hackathon rules): next, react, firebase, recharts, @dnd-kit/*, fractional-indexing, lucide-react, sonner, qrcode.react, clsx, nanoid, vitest, firebase-tools, playwright-core (screenshots only). Started from `create-next-app`.
+
+## How the money logic works
+All money logic is plain, deterministic TypeScript in [`src/lib/engine.ts`](src/lib/engine.ts). No LLM is involved. Amounts are stored as **integer paise**, so there is no floating-point drift.
+
+### Late joiner / early leaver rule
+- Joining records `joinedAt` (exact timestamp) and `joinDate` (the first trip day they're charged for, i.e. the day they joined). Admins can adjust it, for example for a guest added later.
+- Marking someone as left sets `lastDate`, their last day on the trip.
+- When an expense is created for a date `d`, the default participants are everyone with `joinDate ≤ d ≤ lastDate` (`defaultParticipants`). Changing the date re-applies the rule.
+- Non-admins can't add someone outside their dates. **Admins can explicitly include them**, and those expenses are flagged.
+- Each expense stores its final per-person `shares`, so later changes to someone's dates never re-charge them for past expenses.
+
+### Splitting and rounding
+- **Equal:** `floor(total / n)` each. The leftover paise (fewer than *n*) go one at a time to the **payer first** (they absorb the rounding, so nobody owes them an extra paisa), then by id. The sum always equals the total.
+- **By shares:** largest-remainder method, with the same tie-break.
+- **Exact:** the amounts must add up exactly. The form shows what's left to assign and won't save otherwise. The data layer checks again (`assertBalanced`).
+
+### Balances
+For each person: `net = paid − share of costs + payments sent − payments received`. If you pay and are part of the split, your own share cancels out, so it's never counted as owed to yourself. Net balances always sum to zero.
+
+### Settlement (debt simplification)
+1. Only **net** balances are settled, so circular debts (A→B→C→A) disappear completely.
+2. With *n* people holding non-zero balances, the minimum number of payments is **n − g**, where *g* is the largest number of groups whose balances each sum to zero. For up to 16 people we find *g* exactly with a subset dynamic program (O(2ⁿ·n)), so the plan is **provably minimal**. Within each group the largest debtor pays the largest creditor (k−1 payments per group).
+3. Above 16 people it falls back to the greedy match (still at most n−1 payments).
+
+## How simultaneous editing stays safe
+- **One document per thing.** Each stop, expense, member and payment is its own Firestore document, so two people editing different things never touch the same data.
+- **Field-level updates**, never whole-trip overwrites.
+- **Route order uses fractional indexing.** Inserting or moving a stop writes *only that stop* with a key between its neighbours. If two people insert at the same spot at the same moment, ties break by id, so every device shows the same order. (Covered by an integration test.)
+- **Optimistic concurrency on expenses.** Each expense has a `version`. Edits run in a transaction that checks the version you started from, and the **security rules also require `version == old + 1`**. A racing edit is refused and the user sees *"Someone else changed this…"* with options to load theirs or keep theirs. (Covered by an integration test where two users save at the same instant.)
+- **Transactions** for joining, claiming a guest seat, role changes and closing the trip.
+- **Server-side rules** ([`firestore.rules`](firestore.rules)): only members read or write trip data, only admins manage members and settings, and expenses lock when the trip is closed.
+
+## Setup
 
 ```bash
+cd tripsplit
+npm install
+cp .env.example .env.local   # fill in your Firebase web config
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+### Firebase project (about 5 minutes)
+1. Create a project at <https://console.firebase.google.com>.
+2. **Build → Firestore Database → Create database** (production mode).
+3. **Build → Authentication → Sign-in method:** enable **Anonymous**, and optionally **Google**.
+4. **Project settings → Your apps → Web app:** copy the config values into `.env.local`.
+5. Deploy the rules: `npx firebase-tools login && npx firebase-tools deploy --only firestore:rules --project <your-project-id>`.
+6. When deployed (e.g. Vercel), add your domain under **Authentication → Settings → Authorized domains**.
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+### Environment variables
+| Variable | Description |
+|---|---|
+| `NEXT_PUBLIC_FIREBASE_API_KEY` … `NEXT_PUBLIC_FIREBASE_APP_ID` | Firebase web app config (it's public by design; access is protected by the security rules) |
+| `NEXT_PUBLIC_USE_FIREBASE_EMULATOR` | Set to `1` to run against the local emulator, with no Firebase project needed |
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+### Run locally without a Firebase project
+```bash
+npm run emulators            # terminal 1 (needs Java)
+echo NEXT_PUBLIC_USE_FIREBASE_EMULATOR=1 > .env.local
+npm run dev                  # terminal 2
+```
 
-## Learn More
+### Tests
+```bash
+npm test                     # engine: splits, rounding, late joiners, circular debts, minimal settlement, PS scenario
+npm run test:integration     # two real users against the emulator + security rules (start the emulator first)
+```
 
-To learn more about Next.js, take a look at the following resources:
+### Deploy (Vercel)
+Import the repo in Vercel, set the root directory to `tripsplit`, add the `NEXT_PUBLIC_FIREBASE_*` variables, and deploy.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Screenshots
+| Home | Trip overview |
+|---|---|
+| ![Home](docs/01-home-desktop.png) | ![Overview](docs/02-overview-desktop.png) |
+| **Route** | **Summary & settlement** |
+| ![Route](docs/03-route-desktop.png) | ![Summary](docs/06-summary-desktop.png) |
+| **Add expense (mobile)** | **Route (mobile)** |
+| ![Add expense](docs/09-add-expense-mobile.png) | ![Route mobile](docs/11-route-mobile.png) |
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
-
-## Deploy on Vercel
-
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
-
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Project structure
+```
+src/lib/engine.ts        deterministic split / balance / settlement engine (+ engine.test.ts)
+src/lib/db.ts            all Firestore writes: transactions, fractional ordering, version checks, demo seed
+src/lib/firebase.ts      Firebase init (offline cache, emulator support)
+src/components/          trip context (live listeners), expense sheet, balances, route stop sheet, UI kit
+src/app/                 routes: /, /new, /join/[code], /trip/[id]/{route,expenses,people,summary}
+firestore.rules          server-side security rules
+tests/integration.test.ts  multi-user tests against the emulator
+```

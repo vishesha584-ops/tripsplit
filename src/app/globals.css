@@ -1,26 +1,140 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
+/* ------------------------------------------------------------------
+   TripSplit design system
+   Brand: night indigo ink + marigold. Route drawn as a transit line; trip header as a boarding pass.
+   Data-viz slots follow a validated CVD-safe categorical order.
+------------------------------------------------------------------- */
+@theme {
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-bricolage), var(--font-jakarta), ui-sans-serif, sans-serif;
+  --font-mono: var(--font-geist-mono), ui-monospace, monospace;
+
+  --color-brand-50: #eef0ff;
+  --color-brand-100: #e0e3ff;
+  --color-brand-200: #c6caff;
+  --color-brand-300: #a3a6fd;
+  --color-brand-400: #8380f8;
+  --color-brand-500: #6c5ff0;
+  --color-brand-600: #5b45e4;
+  --color-brand-700: #4c37c8;
+  --color-brand-800: #3e2fa2;
+  --color-brand-900: #241c5e;
+  --color-brand-950: #150f3a;
+
+  --color-marigold-50: #fff6e5;
+  --color-marigold-100: #ffe9bf;
+  --color-marigold-300: #ffc65c;
+  --color-marigold-400: #fbb02a;
+  --color-marigold-500: #f59e0b;
+  --color-marigold-600: #ea7a17;
+  --color-marigold-700: #b45309;
+
+  --color-surface: #f5f6fa;
+  --color-ink: #1d1b4f;
+  --color-ink-2: #55536e;
+  --color-ink-3: #8d8ba3;
+  --color-line: #e7e6f0;
+
+  --color-pos: #0f8a3c;
+  --color-neg: #d43c3d;
+
+  /* categorical data-viz slots (fixed order, never cycled) */
+  --color-s1: #257de0;
+  --color-s2: #f47230;
+  --color-s3: #00b894;
+  --color-s4: #f2a600;
+  --color-s5: #ee7fac;
+  --color-s6: #008a17;
+  --color-s7: #6a4ce2;
+  --color-s8: #ec4647;
+
+  --radius-xl: 0.875rem;
+  --radius-2xl: 1.125rem;
+  --radius-3xl: 1.5rem;
+
+  --shadow-card: 0 1px 2px rgb(22 20 43 / 0.04), 0 4px 16px -4px rgb(22 20 43 / 0.06);
+  --shadow-pop: 0 10px 40px -10px rgb(36 28 94 / 0.35);
+
+  --animate-in: fade-up 0.25s ease-out;
+  --animate-sheet: sheet-up 0.28s cubic-bezier(0.2, 0.9, 0.3, 1);
 }
 
-@theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(6px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes sheet-up {
+  from { transform: translateY(100%); }
+  to { transform: none; }
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
-}
-
+html { -webkit-tap-highlight-color: transparent; }
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+
+@utility card {
+    @apply rounded-2xl border border-line bg-white shadow-card;
+}
+
+@utility btn {
+    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 h-11 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none select-none whitespace-nowrap;
+}
+
+@utility btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-700 shadow-sm;
+}
+
+@utility btn-accent { @apply btn bg-marigold-500 text-ink hover:bg-marigold-400 shadow-sm;
+}
+
+@utility btn-ghost { @apply btn bg-transparent text-ink-2 hover:bg-brand-50 hover:text-brand-700;
+}
+
+@utility btn-soft { @apply btn bg-brand-50 text-brand-700 hover:bg-brand-100;
+}
+
+@utility btn-outline { @apply btn border border-line bg-white text-ink hover:bg-surface;
+}
+
+@utility btn-danger { @apply btn bg-red-50 text-red-700 hover:bg-red-100;
+}
+
+@utility btn-sm { @apply h-9 px-3 text-[13px] rounded-lg;
+}
+
+@utility input {
+    @apply w-full h-11 rounded-xl border border-line bg-white px-3.5 text-[15px] text-ink placeholder:text-ink-3 outline-none transition focus:border-brand-400 focus:ring-4 focus:ring-brand-100;
+}
+
+@utility label { @apply block text-[13px] font-semibold text-ink-2 mb-1.5;
+}
+
+@utility chip {
+    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 h-7 text-xs font-semibold;
+}
+
+@utility tnum { font-variant-numeric: tabular-nums;
+}
+
+/* Boarding-pass ticket: perforated notches on both sides at --tear from the top */
+@utility ticket {
+  --tear: 62%;
+  background: var(--color-ink);
+  border-radius: 1.5rem;
+  -webkit-mask: radial-gradient(circle 13px at 0 var(--tear), #0000 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 13px at 100% var(--tear), #0000 98%, #000) right / 51% 100% no-repeat;
+  mask: radial-gradient(circle 13px at 0 var(--tear), #0000 98%, #000) left / 51% 100% no-repeat,
+    radial-gradient(circle 13px at 100% var(--tear), #0000 98%, #000) right / 51% 100% no-repeat;
+}
+@utility font-display { font-family: var(--font-display); letter-spacing: -0.02em; }
+
+:focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+}
+@media print {
+  header, nav, .print\:hidden { display: none !important; }
+  body { background: white; }
 }

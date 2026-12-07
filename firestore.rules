@@ -1,0 +1,88 @@
+rules_version = '2';
+
+// TripSplit security rules
+//  - Anyone signed in who has a trip link/code can see the trip header + member list (to join / claim a seat).
+//  - Only members can read or change the route, expenses, payments and activity.
+//  - Only admins manage trip settings, roles and other members.
+//  - Expenses and payments are locked once the trip is closed.
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    function signedIn() { return request.auth != null; }
+    function tripData(tripId) { return get(/databases/$(database)/documents/trips/$(tripId)).data; }
+    function tripAfter(tripId) { return getAfter(/databases/$(database)/documents/trips/$(tripId)).data; }
+    function isMember(tripId) { return signedIn() && request.auth.uid in tripData(tripId).memberUids; }
+    function isMemberAfter(tripId) { return signedIn() && request.auth.uid in tripAfter(tripId).memberUids; }
+    function isAdmin(tripId) { return signedIn() && request.auth.uid in tripData(tripId).adminUids; }
+    function isAdminAfter(tripId) { return signedIn() && request.auth.uid in tripAfter(tripId).adminUids; }
+    function tripOpen(tripId) { return tripData(tripId).status == 'open'; }
+
+    match /joinCodes/{code} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.createdBy == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /trips/{tripId} {
+      allow get: if signedIn();
+      allow list: if signedIn() && request.auth.uid in resource.data.memberUids;
+      allow create: if signedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && request.resource.data.memberUids == [request.auth.uid]
+        && request.resource.data.adminUids == [request.auth.uid];
+      // Admins can change settings. Anyone else may only add THEMSELVES to memberUids (joining).
+      allow update: if isAdmin(tripId)
+        || (signedIn()
+            && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberUids'])
+            && request.resource.data.memberUids.toSet().difference(resource.data.memberUids.toSet()) == [request.auth.uid].toSet()
+            && resource.data.memberUids.toSet().difference(request.resource.data.memberUids.toSet()).size() == 0);
+      allow delete: if isAdmin(tripId);
+
+      match /members/{memberId} {
+        allow read: if signedIn();
+        // Admin adds guests; a user may create their own seat while joining (same transaction).
+        allow create: if isAdminAfter(tripId)
+          || (isMemberAfter(tripId)
+              && request.resource.data.uid == request.auth.uid
+              && request.resource.data.role == 'member');
+        allow update: if isAdmin(tripId)
+          // claim an unclaimed guest seat while joining
+          || (resource.data.uid == null
+              && request.resource.data.uid == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid'])
+              && isMemberAfter(tripId))
+          // edit your own name / UPI id
+          || (isMember(tripId)
+              && resource.data.uid == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'upiId']));
+        allow delete: if isAdmin(tripId);
+      }
+
+      match /stops/{stopId} {
+        allow read: if isMember(tripId);
+        allow create: if isMember(tripId) || isAdminAfter(tripId);
+        allow update, delete: if isMember(tripId);
+      }
+
+      match /expenses/{expenseId} {
+        allow read: if isMember(tripId);
+        allow create: if (isMember(tripId) && tripOpen(tripId)) || isAdminAfter(tripId);
+        allow update: if isMember(tripId) && tripOpen(tripId)
+          && request.resource.data.version == resource.data.version + 1;
+        allow delete: if isMember(tripId) && tripOpen(tripId);
+      }
+
+      match /payments/{paymentId} {
+        allow read: if isMember(tripId);
+        allow create, delete: if isMember(tripId);
+      }
+
+      match /activity/{activityId} {
+        allow read: if isMember(tripId) || isMemberAfter(tripId);
+        allow create: if isMember(tripId) || isMemberAfter(tripId);
+        allow update, delete: if false;
+      }
+    }
+  }
+}
