@@ -1,11 +1,12 @@
 "use client";
 import clsx from "clsx";
-import { ArrowLeft, ChartPie, CloudCheck, CloudUpload, House, Lock, Plus, Receipt, Route, Share2, Users, WifiOff } from "lucide-react";
+import { ArrowLeft, CloudUpload, House, Lock, Map as MapIcon, Plus, Receipt, Share2, Users, Wallet, WifiOff } from "lucide-react";
 import Link from "next/link";
 import { useParams, usePathname, useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useCallback, useEffect, useState, useSyncExternalStore } from "react";
 import { TripUI } from "@/components/trip-ui";
 import { AccountButton } from "@/components/brand";
+import { InstallButton } from "@/components/pwa";
 import { ExpenseSheet } from "@/components/expense-sheet";
 import { JoinGate } from "@/components/join-gate";
 import { SetupNotice } from "@/components/setup-notice";
@@ -45,11 +46,11 @@ function LoadingShell() {
 }
 
 const TABS = [
-  { href: "", label: "Overview", Icon: House },
-  { href: "/route", label: "Route", Icon: Route },
-  { href: "/expenses", label: "Expenses", Icon: Receipt },
-  { href: "/people", label: "People", Icon: Users },
-  { href: "/summary", label: "Summary", Icon: ChartPie },
+  { href: "", label: "Home", Icon: House, also: [] as string[] },
+  { href: "/route", label: "Plan", Icon: MapIcon, also: ["/days"] },
+  { href: "/expenses", label: "Expenses", Icon: Receipt, also: [] },
+  { href: "/balances", label: "Money", Icon: Wallet, also: ["/summary"] },
+  { href: "/people", label: "Group", Icon: Users, also: [] },
 ];
 
 const subscribeOnline = (cb: () => void) => {
@@ -88,7 +89,11 @@ function Shell({ children }: { children: React.ReactNode }) {
   if (t.notMember) return <JoinGate />;
 
   const closed = t.trip.status === "closed";
-  const active = (href: string) => (href === "" ? path === base : path.startsWith(base + href));
+  const active = (tab: (typeof TABS)[number]) =>
+    tab.href === "" ? path === base : [tab.href, ...tab.also].some((h) => path.startsWith(base + h));
+  // Polls waiting for my vote: shown as a dot on the Group tab.
+  const uid = t.me?.uid;
+  const toVote = uid ? t.polls.filter((p) => !p.closed && !p.votes[uid]).length : 0;
 
   return (
     <TripUI.Provider value={{ openExpense, openShare }}>
@@ -110,21 +115,24 @@ function Shell({ children }: { children: React.ReactNode }) {
               <SyncStatus online={online} pending={t.pending} />
             </div>
             <AccountButton />
+            <InstallButton />
             <button onClick={openShare} className="btn-soft btn-sm">
               <Share2 className="size-4" /> <span className="hidden sm:inline">Invite</span>
             </button>
           </div>
           <nav className="mx-auto hidden max-w-5xl gap-1 px-4 md:flex" aria-label="Trip sections">
-            {TABS.map(({ href, label, Icon }) => (
+            {TABS.map((tab) => (
               <Link
-                key={href}
-                href={base + href}
+                key={tab.href}
+                href={base + tab.href}
+                aria-current={active(tab) ? "page" : undefined}
                 className={clsx(
-                  "flex items-center gap-2 border-b-2 px-3 pb-3 pt-1 text-sm font-semibold transition",
-                  active(href) ? "border-brand-600 text-brand-700" : "border-transparent text-ink-2 hover:text-ink",
+                  "relative flex items-center gap-2 border-b-2 px-3 pb-3 pt-1 text-sm font-semibold transition",
+                  active(tab) ? "border-ink text-ink" : "border-transparent text-ink-3 hover:text-ink",
                 )}
               >
-                <Icon className="size-4" /> {label}
+                <tab.Icon className="size-4" /> {tab.label}
+                {tab.href === "/people" && toVote > 0 && <span className="size-2 rounded-full bg-marigold-500" aria-label={`${toVote} poll to vote on`} />}
               </Link>
             ))}
           </nav>
@@ -132,7 +140,7 @@ function Shell({ children }: { children: React.ReactNode }) {
 
         <main className="mx-auto max-w-5xl px-3 pt-4 sm:px-4 sm:pt-6">{children}</main>
 
-        {!closed && (
+        {!closed && (path === base || path.startsWith(base + "/expenses")) && (
           <button
             onClick={() => openExpense()}
             className="btn-accent fixed bottom-[calc(5.25rem+env(safe-area-inset-bottom))] right-4 z-30 h-14 rounded-2xl px-5 text-[15px] shadow-pop md:bottom-8 md:right-8"
@@ -143,10 +151,18 @@ function Shell({ children }: { children: React.ReactNode }) {
 
         <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-white/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden" aria-label="Trip sections">
           <div className="grid grid-cols-5">
-            {TABS.map(({ href, label, Icon }) => (
-              <Link key={href} href={base + href} className={clsx("flex flex-col items-center gap-0.5 py-2.5 text-[11px] font-semibold", active(href) ? "text-brand-700" : "text-ink-3")}>
-                <Icon className={clsx("size-[22px]", active(href) && "stroke-[2.4]")} />
-                {label}
+            {TABS.map((tab) => (
+              <Link
+                key={tab.href}
+                href={base + tab.href}
+                aria-current={active(tab) ? "page" : undefined}
+                className={clsx("relative flex flex-col items-center gap-1 py-2 text-[11px] font-semibold", active(tab) ? "text-ink" : "text-ink-3")}
+              >
+                <span className={clsx("flex h-7 w-12 items-center justify-center rounded-full transition", active(tab) && "bg-marigold-100")}>
+                  <tab.Icon className={clsx("size-[20px]", active(tab) && "stroke-[2.4]")} />
+                </span>
+                {tab.label}
+                {tab.href === "/people" && toVote > 0 && <span className="absolute right-[calc(50%-1.1rem)] top-1.5 size-2 rounded-full bg-marigold-500 ring-2 ring-white" />}
               </Link>
             ))}
           </div>
@@ -177,7 +193,7 @@ function SyncStatus({ online, pending }: { online: boolean; pending: boolean }) 
         <span className="absolute inline-flex size-full animate-ping rounded-full bg-green-500 opacity-60" />
         <span className="relative inline-flex size-2 rounded-full bg-green-500" />
       </span>
-      <CloudCheck className="hidden" /> Live · synced
+      Live
     </p>
   );
 }

@@ -97,11 +97,32 @@ export interface Expense {
   weights?: Record<string, number> | null; // for "shares" split
   isFixed: boolean; // pre-booked / known-in-advance cost
   notes?: string;
+  fx?: ExpenseFx | null; // set when paid in another currency; `amount` is already converted
+
   createdBy: string;
   createdAt: number;
   updatedAt: number;
   updatedBy: string;
   version: number; // optimistic concurrency token
+}
+
+/** A foreign-currency expense. The rate is locked when the expense is saved, so balances never drift. */
+export interface ExpenseFx {
+  currency: string; // what was actually paid, e.g. "USD"
+  amount: number; // minor units in that currency
+  rateMicro: number; // trip-currency units per 1 unit of `currency`, x 1,000,000 (integer)
+}
+
+/** A group decision. Votes are keyed by auth uid so each person can only change their own vote. */
+export interface Poll {
+  id: string;
+  question: string;
+  options: { id: string; text: string }[];
+  votes: Record<string, string>; // uid -> option id
+  createdBy: string; // display name
+  createdByUid: string;
+  createdAt: number;
+  closed: boolean;
 }
 
 export interface Payment {

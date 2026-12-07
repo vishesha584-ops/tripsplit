@@ -1,0 +1,81 @@
+// Day-by-day itinerary, derived from the route (stop arrival/departure times), the people's
+// trip dates (late joiners / early leavers) and the expenses. Pure: no new data is stored.
+import { dateRange } from "./engine";
+import type { Expense, Member, Stop, TravelMode } from "./types";
+
+export type ItineraryEvent =
+  | { kind: "stay"; time: null; stop: Stop }
+  | { kind: "arrive"; time: string | null; stop: Stop }
+  | { kind: "leave"; time: string | null; stop: Stop }
+  | { kind: "travel"; time: string | null; from: Stop; to: Stop; mode: TravelMode; minutes: number | null; km: number | null; estimate: boolean }
+  | { kind: "join"; time: null; member: Member }
+  | { kind: "lastDay"; time: null; member: Member };
+
+export interface ItineraryDay {
+  date: string;
+  dayNo: number;
+  events: ItineraryEvent[];
+  spend: number;
+  expenses: Expense[];
+  /** Where the group sleeps that night (or ends the day). */
+  overnight: Stop | null;
+}
+
+const dayOf = (local: string | null | undefined) => (local ? local.slice(0, 10) : null);
+const timeOf = (local: string | null | undefined) => (local && local.length > 10 ? local.slice(11, 16) : null);
+
+export function buildItinerary(
+  startDate: string,
+  endDate: string,
+  stops: Stop[],
+  members: Member[],
+  expenses: Expense[],
+): { days: ItineraryDay[]; undated: Stop[] } {
+  const days = dateRange(startDate, endDate).map((date, i): ItineraryDay => {
+    const events: ItineraryEvent[] = [];
+    stops.forEach((s, idx) => {
+      const a = dayOf(s.arrival);
+      const d = dayOf(s.departure);
+      const next = stops[idx + 1];
+      if (a === date) events.push({ kind: "arrive", time: timeOf(s.arrival), stop: s });
+      if (d === date) {
+        events.push({ kind: "leave", time: timeOf(s.departure), stop: s });
+        if (next)
+          events.push({
+            kind: "travel",
+            time: timeOf(s.departure),
+            from: s,
+            to: next,
+            mode: next.modeFromPrev ?? "car",
+            minutes: next.leg?.minutes ?? null,
+            km: next.leg?.km ?? null,
+            estimate: next.leg?.source === "estimate",
+          });
+      }
+      // A full day spent at a stop (arrived before today, leaves after today).
+      if (a && a < date && (!d || d > date) && (d || idx === stops.length - 1)) events.push({ kind: "stay", time: null, stop: s });
+    });
+    for (const m of members) {
+      if (m.joinDate === date && date > startDate) events.push({ kind: "join", time: null, member: m });
+      if (m.lastDate === date && date < endDate) events.push({ kind: "lastDay", time: null, member: m });
+    }
+    // Whole-day items first, then by time; travel stays right after its "leave".
+    const rank = (e: ItineraryEvent) => (e.kind === "stay" ? 0 : e.kind === "join" || e.kind === "lastDay" ? 1 : 2);
+    events.sort((x, y) => rank(x) - rank(y) || (x.time ?? "99").localeCompare(y.time ?? "99") || order(x) - order(y));
+
+    const dayExpenses = expenses.filter((e) => e.date === date);
+    let overnight: Stop | null = null;
+    for (const s of stops) {
+      const a = dayOf(s.arrival);
+      const d = dayOf(s.departure);
+      if (a && a <= date && (!d || d > date)) overnight = s;
+    }
+    return { date, dayNo: i + 1, events, spend: dayExpenses.reduce((t, e) => t + e.amount, 0), expenses: dayExpenses, overnight };
+  });
+  const undated = stops.filter((s) => !s.arrival && !s.departure);
+  return { days, undated };
+}
+
+function order(e: ItineraryEvent) {
+  return e.kind === "arrive" ? 0 : e.kind === "leave" ? 1 : e.kind === "travel" ? 2 : 3;
+}

@@ -1,23 +1,27 @@
 "use client";
 import clsx from "clsx";
-import { Activity as ActivityIcon, ArrowRight, CalendarDays, Lock, Receipt, Route, Users } from "lucide-react";
+import { Activity as ActivityIcon, CalendarDays, Lock, Receipt } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { RouteOverview } from "@/components/route-overview";
-import { BalanceList, SettlementList, useLedger } from "@/components/balances";
+import { useLedger } from "@/components/balances";
+import { PollCard } from "@/components/polls";
+import { TodayCard } from "@/components/today-card";
 import { useTrip } from "@/components/trip-context";
 import { useTripUI } from "@/components/trip-ui";
-import { AvatarStack, CATEGORY_META, EmptyState, MODE_META, dayNumber, formatDay, timeAgo } from "@/components/ui";
+import { Avatar, AvatarStack, CATEGORY_META, EmptyState, MODE_META, dayNumber, formatDay, timeAgo } from "@/components/ui";
 import { todayISO } from "@/lib/db";
 import { dateRange } from "@/lib/engine";
 import { formatMoney } from "@/lib/money";
 
 export default function Overview() {
-  const { trip, members, stops, expenses, activity, me, tripId } = useTrip();
+  const { trip, members, stops, expenses, activity, me, tripId, polls, memberById } = useTrip();
   const { openExpense, openShare } = useTripUI();
-  const { ledger } = useLedger();
+  const { ledger, transfers } = useLedger();
   const days = useMemo(() => dateRange(trip!.startDate, trip!.endDate), [trip]);
-  const [asOfIdx, setAsOfIdx] = useState<number | null>(null);
+  const [allActivity, setAllActivity] = useState(false);
+  const toVote = me?.uid ? polls.filter((p) => !p.closed && !p.votes[me.uid!]) : [];
+  const myPays = me ? transfers.filter((t) => t.from === me.id) : [];
   const cur = trip!.currency;
   const total = expenses.reduce((s, e) => s + e.amount, 0);
   const myNet = me ? ledger[me.id]?.net ?? 0 : 0;
@@ -25,7 +29,6 @@ export default function Overview() {
   const dayNo = dayNumber(trip!.startDate, today);
   const status = today < trip!.startDate ? `Starts in ${-dayNo + 1} day${-dayNo + 1 === 1 ? "" : "s"}` : today > trip!.endDate ? "Trip finished" : `Day ${dayNo} of ${days.length}`;
   const base = `/trip/${tripId}`;
-  const asOf = asOfIdx === null ? undefined : days[asOfIdx];
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1fr)_340px]">
@@ -60,7 +63,7 @@ export default function Overview() {
               })}
             </ol>
           </Link>
-          <div className="mt-8 grid grid-cols-2 gap-4 border-t-2 border-dashed border-white/20 pt-5">
+          <Link href={`${base}/balances`} aria-label="Open settle up" className="mt-8 grid grid-cols-2 gap-4 border-t-2 border-dashed border-white/20 pt-5">
             <div>
               <p className="text-sm text-white/60">Group spend</p>
               <p className="font-display mt-0.5 text-3xl font-bold tnum">{formatMoney(total, cur)}</p>
@@ -71,70 +74,39 @@ export default function Overview() {
                 {myNet === 0 ? "Settled" : formatMoney(Math.abs(myNet), cur)}
               </p>
             </div>
-          </div>
+          </Link>
         </section>
 
-        {/* Quick actions */}
-        <div className="grid grid-cols-3 gap-2">
-          {[
-            { label: "Expenses", sub: `${expenses.length}`, href: `${base}/expenses`, Icon: Receipt },
-            { label: "Stops", sub: `${stops.length}`, href: `${base}/route`, Icon: Route },
-            { label: "People", sub: `${members.length}`, href: `${base}/people`, Icon: Users },
-          ].map(({ label, sub, href, Icon }) => (
-            <Link key={label} href={href} className="card flex flex-col gap-2 p-3 transition hover:-translate-y-0.5">
-              <Icon className="size-5 text-brand-600" />
-              <span>
-                <span className="block text-xl font-extrabold tnum">{sub}</span>
-                <span className="text-xs font-semibold text-ink-2">{label}</span>
-              </span>
-            </Link>
-          ))}
-        </div>
+        {/* Needs you: things only you can do, right here */}
+        {(toVote.length > 0 || myPays.length > 0) && (
+          <section aria-label="Needs you" className="space-y-2">
+            {toVote.slice(0, 1).map((p) => (
+              <PollCard key={p.id} poll={p} compact />
+            ))}
+            {toVote.length > 1 && (
+              <Link href={`${base}/people#polls`} className="block px-1 text-sm font-semibold text-brand-600">
+                {toVote.length - 1} more {toVote.length - 1 === 1 ? "poll needs" : "polls need"} your vote
+              </Link>
+            )}
+            {myPays.map((t) => (
+              <Link key={t.to} href={`${base}/balances`} className="flex items-center gap-3 rounded-2xl bg-white p-3 ring-1 ring-line transition hover:ring-ink/30">
+                <Avatar member={memberById[t.to]} size={34} />
+                <span className="min-w-0 flex-1 text-sm">
+                  You owe <b>{memberById[t.to]?.name}</b> <b className="tnum">{formatMoney(t.amount, cur)}</b>
+                </span>
+                <span className="text-sm font-semibold text-brand-600">Settle up</span>
+              </Link>
+            ))}
+          </section>
+        )}
+
+        <TodayCard />
 
         <RouteOverview tripId={tripId} stops={stops} startDate={trip!.startDate} endDate={trip!.endDate} />
-
-        {/* Balances */}
-        <section className="card p-4 sm:p-5">
-          <div className="flex items-center justify-between">
-            <h2 className="font-bold">Balances</h2>
-            <span className="text-xs font-semibold text-ink-3">{asOf ? `as of end of ${formatDay(asOf)} (Day ${asOfIdx! + 1})` : "live"}</span>
-          </div>
-          {days.length > 1 && (
-            <div className="mt-3">
-              <input
-                type="range"
-                min={0}
-                max={days.length}
-                value={asOfIdx === null ? days.length : asOfIdx}
-                onChange={(e) => setAsOfIdx(Number(e.target.value) >= days.length ? null : Number(e.target.value))}
-                className="w-full accent-brand-600"
-                aria-label="Show balances as of trip day"
-              />
-              <div className="flex justify-between text-[11px] font-medium text-ink-3">
-                <span>Day 1</span>
-                <span>Running balance through the trip</span>
-                <span>Now</span>
-              </div>
-            </div>
-          )}
-          <div className="mt-2">
-            {members.length ? <BalanceList asOfDate={asOf} /> : null}
-          </div>
-        </section>
-
-        <section className="card p-4 sm:p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <h2 className="font-bold">Who pays whom</h2>
-            <Link href={`${base}/summary`} className="flex items-center gap-1 text-sm font-semibold text-brand-600">
-              Full summary <ArrowRight className="size-4" />
-            </Link>
-          </div>
-          <SettlementList compact={trip!.status !== "closed"} />
-        </section>
       </div>
 
       <aside className="min-w-0 space-y-4">
-        <section className="card p-4">
+        <section className="card hidden p-4 lg:block">
           <div className="flex items-center justify-between">
             <h2 className="font-bold">Group</h2>
             <button onClick={openShare} className="text-sm font-semibold text-brand-600">Invite</button>
@@ -154,7 +126,7 @@ export default function Overview() {
             <EmptyState icon={<Receipt className="size-7" />} title="No expenses yet" body="Add the first one in a few taps." action={trip!.status === "open" ? <button className="btn-primary" onClick={() => openExpense()}>Add expense</button> : null} />
           ) : (
             <ul className="divide-y divide-line">
-              {expenses.slice(0, 5).map((e) => {
+              {expenses.slice(0, 4).map((e) => {
                 const C = CATEGORY_META[e.category];
                 return (
                   <li key={e.id}>
@@ -182,8 +154,8 @@ export default function Overview() {
           {activity.length === 0 ? (
             <p className="py-4 text-center text-sm text-ink-3">Changes by anyone in the group show up here live.</p>
           ) : (
-            <ul className="max-h-80 space-y-2.5 overflow-y-auto pr-1">
-              {activity.slice(0, 25).map((a) => (
+            <ul className="space-y-2.5">
+              {activity.slice(0, allActivity ? 40 : 6).map((a) => (
                 <li key={a.id} className="flex gap-2 text-sm animate-in">
                   <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-brand-400" />
                   <span className="min-w-0">
@@ -193,6 +165,11 @@ export default function Overview() {
                 </li>
               ))}
             </ul>
+          )}
+          {activity.length > 6 && (
+            <button className="mt-3 text-sm font-semibold text-brand-600" onClick={() => setAllActivity((v) => !v)}>
+              {allActivity ? "Show less" : "Show more"}
+            </button>
           )}
         </section>
       </aside>

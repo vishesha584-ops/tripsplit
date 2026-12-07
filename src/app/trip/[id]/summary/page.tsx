@@ -4,6 +4,7 @@ import { Download, Lock, Printer } from "lucide-react";
 import { useMemo } from "react";
 import { Bar, BarChart, CartesianGrid, Cell, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { SettlementList, useLedger } from "@/components/balances";
+import { MONEY_NAV, SubNav } from "@/components/sub-nav";
 import { useTrip } from "@/components/trip-context";
 import { Avatar, CATEGORY_META, EmptyState, SLOT_COLORS, dayNumber, formatDay } from "@/components/ui";
 import { dateRange, sumBy } from "@/lib/engine";
@@ -52,12 +53,15 @@ export default function SummaryPage() {
 
   const exportCsv = () => {
     const rows = [
-      ["Date", "Title", "Category", "Amount", "Paid by", "Split", ...members.map((m) => `${m.name} share`)],
+      ["Date", "Title", "Category", `Amount (${cur})`, "Paid in", "Original amount", "Rate", "Paid by", "Split", ...members.map((m) => `${m.name} share`)],
       ...[...expenses].reverse().map((e) => [
         e.date,
         e.title,
         e.category,
         (e.amount / 100).toFixed(2),
+        e.fx?.currency ?? cur,
+        e.fx ? (e.fx.amount / 100).toFixed(2) : "",
+        e.fx ? (e.fx.rateMicro / 1e6).toString() : "",
         memberById[e.paidBy]?.name ?? "",
         e.splitType,
         ...members.map((m) => ((e.shares[m.id] ?? 0) / 100).toFixed(2)),
@@ -74,21 +78,27 @@ export default function SummaryPage() {
 
   if (expenses.length === 0)
     return (
-      <div className="card mx-auto max-w-2xl">
+      <div className="mx-auto max-w-2xl">
+      <SubNav items={MONEY_NAV} />
+      <div className="card">
         <EmptyState icon={<Lock className="size-8" />} title="Nothing to analyse yet" body="Once the group adds expenses, the breakdown and settlement plan appear here." />
+      </div>
       </div>
     );
 
   return (
     <div className="space-y-4 print:space-y-3">
+      <div className="print:hidden">
+        <SubNav items={MONEY_NAV} />
+      </div>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
-          <h2 className="font-display text-2xl font-bold">{closed ? "Final settlement" : "Trip summary"}</h2>
+          <h2 className="font-display text-2xl font-bold">{closed ? "Final trip report" : "Insights"}</h2>
           <p className="text-sm text-ink-2">
             {closed
               ? `Closed on ${new Date(trip!.closedAt!).toLocaleDateString("en-IN", { day: "numeric", month: "short" })}. Expenses are locked.`
               : isAdmin
-                ? "This is a live preview. Close the trip from People to lock expenses and finalise it."
+                ? "Live while the trip is open. Close the trip from Group to lock expenses and finalise it."
                 : "This is a live preview until an admin closes the trip."}
           </p>
         </div>
@@ -198,8 +208,8 @@ export default function SummaryPage() {
 
       <section className="rounded-2xl border border-line bg-white p-4 sm:p-5">
         <h3 className="font-display text-lg font-bold">Settlement plan</h3>
-        <p className="mb-4 text-sm text-ink-2">The fewest payments that settle every balance, after any payments already recorded.</p>
-        <SettlementList />
+        <p className="mb-4 text-sm text-ink-2">The fewest payments that settle every balance, after any payments already recorded. Pay and mark as paid from Settle up.</p>
+        <SettlementList compact />
       </section>
     </div>
   );

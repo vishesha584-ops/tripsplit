@@ -5,7 +5,7 @@ import { collection, doc, limit, onSnapshot, orderBy, query } from "firebase/fir
 import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { db } from "@/lib/firebase";
 import { sortStops } from "@/lib/db";
-import type { Activity, Expense, Member, Payment, Stop, Trip } from "@/lib/types";
+import type { Activity, Expense, Member, Payment, Poll, Stop, Trip } from "@/lib/types";
 import { useAuth } from "./auth";
 
 export interface TripState {
@@ -16,6 +16,7 @@ export interface TripState {
   expenses: Expense[];
   payments: Payment[];
   activity: Activity[];
+  polls: Poll[];
   loading: boolean;
   error: string | null;
   notMember: boolean;
@@ -38,6 +39,7 @@ export function TripProvider({ tripId, children }: { tripId: string; children: R
   const [expenses, setExpenses] = useState<Expense[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [activity, setActivity] = useState<Activity[]>([]);
+  const [polls, setPolls] = useState<Poll[]>([]);
   const [loaded, setLoaded] = useState<Record<string, boolean>>({});
   const [pendingMap, setPendingMap] = useState<Record<string, boolean>>({});
   const [error, setError] = useState<string | null>(null);
@@ -116,6 +118,7 @@ export function TripProvider({ tripId, children }: { tripId: string; children: R
       ),
       sub<Payment>("payments", query(c("payments"), orderBy("createdAt", "desc")), setPayments),
       sub<Activity>("activity", query(c("activity"), orderBy("at", "desc"), limit(60)), setActivity),
+      sub<Poll>("polls", query(c("polls"), orderBy("createdAt", "desc"), limit(40)), setPolls),
     ];
     return () => unsubs.forEach((u) => u());
   }, [tripId, user, isMember]);
@@ -132,6 +135,7 @@ export function TripProvider({ tripId, children }: { tripId: string; children: R
       expenses,
       payments,
       activity,
+      polls,
       loading: !user || !tripLoaded || (!notFound && !loaded.members) || (isMember && !memberDataLoaded),
       error,
       notMember: !!trip && !isMember,
@@ -141,7 +145,7 @@ export function TripProvider({ tripId, children }: { tripId: string; children: R
       isAdmin: !!(user && trip?.adminUids?.includes(user.uid)),
       memberById,
     };
-  }, [tripId, trip, members, stops, expenses, payments, activity, loaded, error, isMember, notFound, pendingMap, user, tripLoaded]);
+  }, [tripId, trip, members, stops, expenses, payments, activity, polls, loaded, error, isMember, notFound, pendingMap, user, tripLoaded]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

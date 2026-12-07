@@ -135,6 +135,11 @@ export default function ExpensesPage() {
                           </span>
                           <span className="shrink-0 text-right">
                             <span className="block font-bold tnum">{formatMoney(e.amount, cur)}</span>
+                            {e.fx && (
+                              <span className="block text-[11px] font-semibold text-brand-700 tnum" title={`1 ${e.fx.currency} = ${e.fx.rateMicro / 1e6} ${cur}, locked`}>
+                                paid {formatMoney(e.fx.amount, e.fx.currency)}
+                              </span>
+                            )}
                             {me && (
                               <span className={clsx("block text-[11px] tnum", myShare ? "text-ink-2" : "text-ink-3")}>
                                 {myShare ? `your share ${formatMoney(myShare, cur)}` : "not involved"}

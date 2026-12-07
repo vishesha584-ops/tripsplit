@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/components/auth";
 import { useTrip } from "@/components/trip-context";
 import { useTripUI } from "@/components/trip-ui";
+import { PollsSection } from "@/components/polls";
 import { Avatar, Sheet, Spinner, formatDay } from "@/components/ui";
 import { addGuestMember, removeMember, setTripStatus, todayISO, updateMember, updateTrip } from "@/lib/db";
 import { CURRENCIES } from "@/lib/money";
@@ -30,7 +31,7 @@ export default function PeoplePage() {
     try {
       await setTripStatus(tripId, closing ? "closed" : "open", actor);
       toast.success(closing ? "Trip closed. Here’s your settlement." : "Trip reopened");
-      if (closing) router.push(`/trip/${tripId}/summary`);
+      if (closing) router.push(`/trip/${tripId}/balances`);
     } catch (e) {
       toast.error((e as Error).message);
     } finally {
@@ -43,8 +44,8 @@ export default function PeoplePage() {
       <section>
         <div className="mb-3 flex items-end justify-between gap-3">
           <div>
-            <h2 className="font-display text-2xl font-bold">People</h2>
-            <p className="text-sm text-ink-2">Each person is only charged for expenses on days they were on the trip.</p>
+            <h2 className="font-display text-2xl font-bold">Who&apos;s going</h2>
+            <p className="text-sm text-ink-2">Everyone pays only for days they&apos;re on the trip.</p>
           </div>
           <div className="flex shrink-0 gap-2">
             {isAdmin && (
@@ -94,6 +95,8 @@ export default function PeoplePage() {
           })}
         </ul>
       </section>
+
+      <PollsSection />
 
       {isAdmin && (
         <section className="rounded-2xl border border-line bg-white p-4">

@@ -17,7 +17,7 @@ Built for **GDG IIT Patna × Hack2Skill: TripSplit**.
 | Late joiners & leavers | Each person has a *charged from* day and an optional *last day*. They are left out of expenses outside those days by default. An **admin can explicitly include** them; the expense list marks those overrides. |
 | Route | Origin, destination and any number of stops. **Add, edit, delete, drag-to-reorder, and insert between any two stops.** Each leg has its own mode (car/cab, bus, train, flight, bike, walk). Each stop has arrival/departure times, a stay length worked out from them, and notes. |
 | Expenses | Title, amount, 6 categories, date, payer, split among selected people. **Equal**, **exact amounts** and **by shares** splits. **Pre-booked / fixed costs** can be added before the trip. Rounding to the paisa always adds up to the total. |
-| Live balances | Running net balance for everyone, plus a **day slider** to see balances *as of any day of the trip*. |
+| Live balances | Running net balance for everyone (Money → Settle up), plus a **day slider** to see balances *as of any day of the trip*. |
 | End-of-trip analysis | Total cost, average per person, biggest day, category chart, day-wise chart, **paid vs. share of costs** chart + table, and a minimised settlement plan. Closing the trip locks expenses (enforced by the database rules). |
 | Real-time collaboration | Every screen streams live from Firestore. A sync indicator shows *Live*, *Syncing…* or *Offline*. |
 
@@ -26,17 +26,22 @@ Built for **GDG IIT Patna × Hack2Skill: TripSplit**.
 2. **Place search when adding stops.** Type "Pushk…" and pick *Pushkar, Rajasthan*. Suggestions are biased towards the neighbouring stop, so the right Ajmer is found.
 3. **AI guide for every stop (Google Gemini, free tier).** Open *Places, food and tips* on any stop for 3–5 sights (with time needed), local food to try and practical tips, tailored to the group's time there and the stops before and after. One tap adds a sight to the stop's notes. The guide is generated once and cached on the stop, so the whole group shares it; it shows *Refresh* if the stop changes. **Suggestions only: the AI never touches expenses or the settlement.**
 4. **Explore along the route, matched to the group's vibe (AI).** Each person picks the kinds of experiences they want (nature, adventure, history and heritage, spiritual, food, wildlife, relaxing, nightlife, shopping, photo spots, offbeat). The group's mix, with how many people want each, goes to the AI, which suggests 4–6 real places *on the way* between stops or *near* a stop, each with why it fits, time needed, detour and which interests it serves. One tap adds an on-the-way place as a new stop in the right spot (the map and leg times update for everyone), or adds a nearby place to that stop's notes. Results are shared by the whole group and marked out of date when the route or picks change. The stop guide also leans towards the group's interests.
-5. **Trip overview at a glance.** The Overview has a route card: stops, total distance, time on the move, nights, a mini map, a compact itinerary with each leg's mode, km and time, and a *You're here / Next up* marker from today's date.
-6. **UPI settle-up.** Add your UPI ID and others get a *Pay via UPI* button with the amount pre-filled (`upi://pay` deep link).
-7. **Mark as paid / undo.** Record settlement payments; balances and the plan update for everyone.
-8. **Live activity feed.** "Riya added Dinner · ₹2,400", "Aman moved Ajmer in the route", and so on.
-9. **Edit-conflict protection.** If someone saves an expense you're editing, you're warned and can *load their version* or *keep yours*. Nothing is overwritten silently.
-10. **Guest members and claiming seats.** Admins can add friends who don't use the app. When those friends open the invite link they can claim their name and history.
-11. **Balances over time.** A slider replays running balances day by day.
-12. **Offline-first.** Firestore's persistent cache lets you add expenses with no signal; they sync when you reconnect.
-13. **CSV export and print/PDF** of the summary.
-14. **Search and filters** on expenses (category, "involving me"), grouped by trip day with daily totals and *your share* on every row.
-15. **Mobile-first UI** with a bottom tab bar, quick-add expense button and bottom sheets; adding an expense is amount → title → done.
+5. **Trip overview at a glance.** Home has a route card: stops, total distance, time on the move, nights, a mini map, a compact itinerary with each leg's mode, km and time, and a *You're here / Next up* marker from today's date.
+6. **Day-by-day itinerary.** Plan → *Day by day* turns the route into a daily plan: leave/arrive times, each leg's mode and travel time, full days at a stop, where you sleep each night, who joins or leaves that day, and what was spent. It opens on today, and Home shows a *Today* card. Nothing extra to maintain: it's derived from the route, people and expenses.
+7. **Live polls.** *Decide together* in Group: ask a question with 2–6 options and watch votes arrive live, with who voted for what. Polls waiting for your vote appear on Home (vote right there) and as a dot on the Group tab. Each vote is its own field keyed by your account, so simultaneous votes never overwrite each other, and the security rules stop anyone changing someone else's vote; only the asker or an admin can close a poll.
+8. **Multi-currency expenses.** Pay in USD, EUR, AED, THB and 16 more: pick the currency, today's rate fills in (free [ExchangeRate-API](https://www.exchangerate-api.com) open endpoint) and stays editable, and the converted amount is what gets split. The rate is **locked into the expense** as an integer (rate × 10⁶) and converted with exact integer maths, so balances never shift when rates move. The list shows both amounts (*₹4,191.99, paid $45*); the CSV includes the original amount and rate.
+9. **Settle up on WhatsApp.** Money → *Settle up* shows what you owe or get back in one big number, lets you pay by UPI, and shares the whole plan (who pays whom, amounts, UPI IDs, trip link) to the group's WhatsApp in one tap.
+10. **Installable app (PWA).** *Install* in the header (Android/desktop) or *Add to Home Screen* instructions on iPhone. It opens full screen with its own icon, and a service worker keeps the app shell available with no signal; expenses added offline sync through Firestore's offline cache. Money data is never served from the service worker cache.
+11. **UPI settle-up.** Add your UPI ID and others get a *Pay via UPI* button with the amount pre-filled (`upi://pay` deep link).
+12. **Mark as paid / undo.** Record settlement payments; balances and the plan update for everyone.
+13. **Live activity feed.** "Riya added Dinner · ₹2,400", "Aman moved Ajmer in the route", and so on.
+14. **Edit-conflict protection.** If someone saves an expense you're editing, you're warned and can *load their version* or *keep yours*. Nothing is overwritten silently.
+15. **Guest members and claiming seats.** Admins can add friends who don't use the app. When those friends open the invite link they can claim their name and history.
+16. **Balances over time.** A slider replays running balances day by day.
+17. **Offline-first.** Firestore's persistent cache lets you add expenses with no signal; they sync when you reconnect.
+18. **CSV export and print/PDF** of the summary.
+19. **Search and filters** on expenses (category, "involving me"), grouped by trip day with daily totals and *your share* on every row.
+20. **Mobile-first UI** with five tabs (Home, Plan, Expenses, Money, Group), bottom sheets and a quick-add expense button; adding an expense is amount → title → done.
 
 ## Tech stack
 - **Next.js 16** (App Router, React 19, TypeScript) + **Tailwind CSS v4**
@@ -51,6 +56,7 @@ Built for **GDG IIT Patna × Hack2Skill: TripSplit**.
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) tiles + [Leaflet](https://leafletjs.com) | Route map | A message is shown; the route list keeps working |
 | [Photon](https://photon.komoot.io) (OSM data) | Place suggestions when adding stops | The field works as plain text; the stop is saved without a pin and geocoded later |
 | [FOSSGIS OSRM](https://routing.openstreetmap.de) | Road route, time and distance per leg | Falls back to a straight-line estimate (marked "≈") |
+| [ExchangeRate-API](https://www.exchangerate-api.com) open endpoint (`open.er-api.com`) | Today's rate when an expense is paid in another currency | You type the rate yourself (from your bank or card); saving works either way |
 | [Google Gemini API](https://aistudio.google.com) (free tier: `gemini-3.8-flash`, falling back to `gemini-3.5-flash-lite`) | AI guide per stop and *Explore along the route* | Rate-limited or overloaded models fall through to the next free model; otherwise a clear message with *Try again*. The rest of the app is unaffected |
 | [Claude API](https://platform.claude.com) (optional) | AI guide per stop, only if `ANTHROPIC_API_KEY` is set and `GEMINI_API_KEY` isn't | Same as above |
 

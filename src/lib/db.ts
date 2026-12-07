@@ -11,6 +11,7 @@ import {
   arrayRemove,
   arrayUnion,
   collection,
+  deleteField,
   doc,
   getDoc,
   getDocs,
@@ -28,7 +29,7 @@ import { db } from "./firebase";
 import { splitEqual } from "./engine";
 import type { ExploreCache } from "./explore";
 import type { StopGuide } from "./stop-guide";
-import type { Activity, Category, Expense, Member, Payment, Stop, StopLeg, TravelMode, Trip } from "./types";
+import type { Activity, Category, Expense, ExpenseFx, Member, Payment, Poll, Stop, StopLeg, TravelMode, Trip } from "./types";
 
 export class ConflictError extends Error {
   constructor(msg = "Someone else changed this while you were editing. Review their version and try again.") {
@@ -409,7 +410,7 @@ export async function deleteStop(tripId: string, stop: Stop, actor: Actor) {
 export type ExpenseInput = Pick<
   Expense,
   "title" | "amount" | "category" | "date" | "paidBy" | "splitType" | "participants" | "shares" | "isFixed"
-> & { weights?: Record<string, number> | null; notes?: string };
+> & { weights?: Record<string, number> | null; notes?: string; fx?: ExpenseFx | null };
 
 function assertBalanced(e: ExpenseInput) {
   const s = Object.values(e.shares).reduce((a, b) => a + b, 0);
@@ -422,7 +423,7 @@ export async function addExpense(tripId: string, e: ExpenseInput, actor: Actor, 
   const ref = doc(sub(d, tripId, "expenses"));
   const now = Date.now();
   const b = writeBatch(d);
-  b.set(ref, { ...e, createdBy: actor.uid, createdAt: now, updatedAt: now, updatedBy: actor.name, version: 1 } satisfies Omit<Expense, "id">);
+  b.set(ref, { ...e, fx: e.fx ?? null, createdBy: actor.uid, createdAt: now, updatedAt: now, updatedBy: actor.name, version: 1 } satisfies Omit<Expense, "id">);
   const a = activity(d, tripId, `added “${e.title}” · ${currencyFmt} paid by ${payerName}`, "expense", actor.name);
   b.set(a.ref, a.data);
   await b.commit();
@@ -453,7 +454,7 @@ async function updateExpenseTx(d: Firestore, tripId: string, ref: ReturnType<typ
     if (!snap.exists()) throw new ConflictError("This expense was deleted by someone else.");
     const cur = snap.data() as Expense;
     if (cur.version !== expectedVersion) throw new ConflictError();
-    tx.update(ref, { ...e, weights: e.weights ?? null, updatedAt: Date.now(), updatedBy: actor.name, version: cur.version + 1 });
+    tx.update(ref, { ...e, weights: e.weights ?? null, fx: e.fx ?? null, updatedAt: Date.now(), updatedBy: actor.name, version: cur.version + 1 });
     const a = activity(d, tripId, `edited “${e.title}”`, "expense", actor.name);
     tx.set(a.ref, a.data);
   });
@@ -560,5 +561,51 @@ export async function createDemoTrip(actor: Actor) {
   // Rename creator for the story while keeping their real account linked.
   b.update(doc(sub(d, tripId, "members"), aman), { name: actor.name || "Aman" });
   await b.commit();
+  // An open group decision, so the demo shows live polls.
+  await createPoll(tripId, "Dinner tonight in Udaipur?", ["Lakeside at Ambrai Ghat", "Street food near Hathi Pol", "Rooftop at the hotel"], actor).catch(() => {});
   return tripId;
+}
+
+/* ------------------------------------------------------------------ */
+/* Polls: group decisions, voted live                                  */
+/* ------------------------------------------------------------------ */
+
+const optionId = () => Math.random().toString(36).slice(2, 10);
+
+export async function createPoll(tripId: string, question: string, options: string[], actor: Actor) {
+  const d = db();
+  const ref = doc(sub(d, tripId, "polls"));
+  const b = writeBatch(d);
+  b.set(ref, {
+    question: question.trim(),
+    options: options.map((text) => ({ id: optionId(), text: text.trim() })),
+    votes: {},
+    createdBy: actor.name,
+    createdByUid: actor.uid,
+    createdAt: Date.now(),
+    closed: false,
+  } satisfies Omit<Poll, "id">);
+  const a = activity(d, tripId, `asked “${question.trim()}”`, "trip", actor.name);
+  b.set(a.ref, a.data);
+  await b.commit();
+  return ref.id;
+}
+
+/** Field-level write of MY vote only: two people voting at once never overwrite each other. */
+export async function votePoll(tripId: string, pollId: string, optionId: string | null, actor: Actor) {
+  await updateDoc(doc(sub(db(), tripId, "polls"), pollId), { [`votes.${actor.uid}`]: optionId ?? deleteField() });
+}
+
+export async function setPollClosed(tripId: string, poll: Poll, closed: boolean, actor: Actor, winner?: string) {
+  const d = db();
+  const b = writeBatch(d);
+  b.update(doc(sub(d, tripId, "polls"), poll.id), { closed });
+  const text = closed ? `closed the poll “${poll.question}”${winner ? `: ${winner}` : ""}` : `reopened the poll “${poll.question}”`;
+  const a = activity(d, tripId, text, "trip", actor.name);
+  b.set(a.ref, a.data);
+  await b.commit();
+}
+
+export async function deletePoll(tripId: string, pollId: string) {
+  await deleteDoc(doc(sub(db(), tripId, "polls"), pollId));
 }

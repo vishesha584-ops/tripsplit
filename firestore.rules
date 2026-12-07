@@ -73,6 +73,25 @@ service cloud.firestore {
         allow delete: if isMember(tripId) && tripOpen(tripId);
       }
 
+      // Polls. Anyone in the trip can ask; each person can only change their OWN vote
+      // (votes are keyed by auth uid); only the asker or an admin can close or delete.
+      match /polls/{pollId} {
+        allow read: if isMember(tripId);
+        allow create: if isMember(tripId)
+          && request.resource.data.createdByUid == request.auth.uid
+          && request.resource.data.votes.size() == 0
+          && request.resource.data.closed == false
+          && request.resource.data.options.size() >= 2
+          && request.resource.data.options.size() <= 6;
+        allow update: if isMember(tripId) && (
+          (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['votes'])
+            && request.resource.data.votes.diff(resource.data.votes).affectedKeys().hasOnly([request.auth.uid])
+            && resource.data.closed == false)
+          || (request.resource.data.diff(resource.data).affectedKeys().hasOnly(['closed'])
+            && (resource.data.createdByUid == request.auth.uid || isAdmin(tripId))));
+        allow delete: if isMember(tripId) && (resource.data.createdByUid == request.auth.uid || isAdmin(tripId));
+      }
+
       // Cached AI suggestions shared by the group (explore along the route).
       match /ai/{docId} {
         allow read, write: if isMember(tripId);

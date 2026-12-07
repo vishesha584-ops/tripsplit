@@ -87,21 +87,22 @@ export function RouteOverview({ tripId, stops, startDate, endDate }: { tripId: s
         </Link>
       </div>
 
-      <div className="grid grid-cols-2 gap-2 p-4 min-[480px]:grid-cols-4 sm:px-5">
-        {stats.map(({ Icon, value, label }) => (
-          <div key={label} className="min-w-0 rounded-xl bg-surface px-2.5 py-2">
-            <Icon className="size-4 text-brand-600" />
-            <p className="mt-1 truncate text-[15px] font-extrabold tnum sm:text-lg">{value}</p>
-            <p className="truncate text-[11px] font-semibold text-ink-3">{label}</p>
+      {/* Four numbers in one quiet row */}
+      <dl className="grid grid-cols-4 divide-x divide-line px-1 py-3.5 sm:px-2">
+        {stats.map(({ value, label }) => (
+          <div key={label} className="min-w-0 px-3">
+            <dt className="truncate text-[11px] font-semibold text-ink-3">{label}</dt>
+            <dd className="truncate text-[15px] font-extrabold tnum sm:text-lg">{value}</dd>
           </div>
         ))}
-      </div>
+      </dl>
 
       <div className="grid gap-0 border-t border-line sm:grid-cols-[minmax(0,1fr)_minmax(0,1.1fr)]">
         <RouteMap stops={stops} className="h-[200px] sm:h-full sm:min-h-[260px]" />
 
         {/* Compact itinerary */}
-        <ol className="max-h-[320px] overflow-y-auto p-4 sm:px-5">
+        {/* On phones the Today card and Day by day cover this; keep Home short there. */}
+        <ol className="hidden max-h-[320px] overflow-y-auto p-4 sm:block sm:px-5">
           {stops.map((s, i) => {
             const M = i > 0 ? MODE_META[s.modeFromPrev ?? "car"] : null;
             const stay = stayDuration(s);

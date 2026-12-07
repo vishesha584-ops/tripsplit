@@ -3,6 +3,7 @@ import clsx from "clsx";
 import {
   Camera,
   Check,
+  ChevronDown,
   Clock,
   Compass,
   Flame,
@@ -59,6 +60,8 @@ export function ExplorePanel({ stops }: { stops: Stop[] }) {
   const [error, setError] = useState<string | null>(null);
   const [adding, setAdding] = useState<string | null>(null);
   const [editing, setEditing] = useState(false);
+  // Collapsed by default to keep the Plan screen calm; links to #explore open it.
+  const [open, setOpen] = useState(() => typeof window !== "undefined" && window.location.hash === "#explore");
 
   useEffect(() => onSnapshot(exploreRef(tripId), (s) => setCache(s.exists() ? (s.data() as ExploreCache) : null), () => {}), [tripId]);
 
@@ -165,19 +168,33 @@ export function ExplorePanel({ stops }: { stops: Stop[] }) {
   };
 
   return (
-    <section id="explore" className="card mb-5 scroll-mt-24 p-4 sm:p-5">
-      <div className="flex items-start gap-3">
-        <span className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-marigold-500/15">
-          <Compass className="size-5 text-marigold-600" />
+    <section id="explore" className="mb-5 scroll-mt-24 overflow-hidden rounded-2xl bg-white ring-1 ring-line">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-expanded={open}
+        className="flex w-full items-center gap-3 p-4 text-left transition hover:bg-surface/60 sm:px-5"
+      >
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-marigold-100">
+          <Compass className="size-5 text-marigold-700" />
         </span>
-        <div className="min-w-0 flex-1">
-          <h3 className="font-bold">Explore along the route</h3>
-          <p className="text-sm text-ink-2">
-            {showPicker ? "What kind of experiences do you want on this trip? Pick as many as you like." : "Places on your way that fit what the group wants."}
-          </p>
-        </div>
-      </div>
+        <span className="min-w-0 flex-1">
+          <span className="block font-bold">Explore along the route</span>
+          <span className="block truncate text-sm text-ink-2">
+            {open && showPicker
+              ? "What kind of experiences do you want on this trip?"
+              : cache && !stale
+                ? `${cache.suggestions.length} places picked for ${mix.slice(0, 3).map((m) => interestLabel(m.id).toLowerCase()).join(", ")}`
+                : mine.length === 0
+                  ? "Pick your vibe: nature, adventure, food and more"
+                  : "Find places on the way that fit the group"}
+          </span>
+        </span>
+        <ChevronDown className={clsx("size-5 shrink-0 text-ink-3 transition", open && "rotate-180")} />
+      </button>
 
+      {open && (
+      <div className="border-t border-line p-4 pt-1 sm:px-5 sm:pb-5">
       {/* Ask: what kind of experience do you want? */}
       {showPicker && (
         <div className="mt-3">
@@ -274,7 +291,7 @@ export function ExplorePanel({ stops }: { stops: Stop[] }) {
                 <li key={`${s.stopId}-${s.name}`} className="rounded-2xl p-3 ring-1 ring-line">
                   <div className="flex items-start gap-3">
                     <div className="min-w-0 flex-1">
-                      <p className="text-[11px] font-bold uppercase tracking-wide text-marigold-600">{where}</p>
+                      <p className="text-xs font-semibold text-marigold-700">{where}</p>
                       <p className="mt-0.5 font-semibold leading-snug">{s.name}</p>
                       <p className="mt-0.5 text-[13px] text-ink-2">{s.why}</p>
                       <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] font-semibold text-ink-3">
@@ -322,6 +339,8 @@ export function ExplorePanel({ stops }: { stops: Stop[] }) {
             )}
           </p>
         </div>
+      )}
+      </div>
       )}
     </section>
   );

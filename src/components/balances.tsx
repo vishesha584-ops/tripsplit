@@ -71,6 +71,31 @@ export function upiLink(pa: string, pn: string, amountMinor: number, note: strin
   return `upi://pay?${p.toString()}`;
 }
 
+/** Plain-text settle-up for WhatsApp: who pays whom, UPI IDs, and the trip link. */
+export function settleUpMessage(opts: {
+  tripName: string;
+  currency: string;
+  total: number;
+  transfers: Transfer[];
+  names: Record<string, { name: string; upiId?: string | null }>;
+  link: string;
+}) {
+  const { tripName, currency, total, transfers, names, link } = opts;
+  const lines = [`*${tripName}: settle up*`, ""];
+  if (transfers.length === 0) lines.push("Everyone is settled up. Nobody owes anything.");
+  for (const t of transfers) {
+    const to = names[t.to];
+    lines.push(`${names[t.from]?.name ?? "Someone"} pays ${to?.name ?? "someone"} *${formatMoney(t.amount, currency)}*${to?.upiId ? ` (UPI: ${to.upiId})` : ""}`);
+  }
+  lines.push("", `Trip total ${formatMoney(total, currency)}. ${transfers.length ? `${transfers.length} payment${transfers.length > 1 ? "s" : ""} settle everything.` : ""}`.trim());
+  lines.push(`Details: ${link}`);
+  return lines.join("\n");
+}
+
+export function whatsappUrl(text: string) {
+  return `https://wa.me/?text=${encodeURIComponent(text)}`;
+}
+
 export function SettlementList({ compact }: { compact?: boolean }) {
   const { members, memberById, trip, payments, tripId, me } = useTrip();
   const { actor } = useAuth();

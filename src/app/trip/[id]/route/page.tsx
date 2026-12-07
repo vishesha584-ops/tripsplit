@@ -9,6 +9,7 @@ import { useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/auth";
 import { ExplorePanel } from "@/components/explore-panel";
+import { PLAN_NAV, SubNav } from "@/components/sub-nav";
 import { StopGuidePanel } from "@/components/stop-guide-panel";
 import { StopSheet, stayDuration, type StopSheetState } from "@/components/stop-sheet";
 import { useTrip } from "@/components/trip-context";
@@ -93,34 +94,30 @@ export default function RoutePage() {
 
   return (
     <div className="mx-auto max-w-2xl">
-      <div className="mb-4 flex items-end justify-between gap-3">
-        <div>
-          <h2 className="font-display text-2xl font-bold">Route</h2>
-          <p className="text-sm text-ink-2">
-            {list.length} stops, {Math.max(0, list.length - 1)} legs
-            {totalKm > 0 && (
-              <>
-                , about <b className="text-ink">{totalKm.toLocaleString("en-IN")} km</b> and <b className="text-ink">{formatDuration(totalMin)}</b> of travel
-              </>
-            )}
-            . Drag to reorder, tap a leg to change how you travel.
-          </p>
-        </div>
-      </div>
-      {Object.keys(modeCounts).length > 0 && (
-        <div className="mb-4 flex flex-wrap gap-1.5">
+      <SubNav items={PLAN_NAV} />
+      <div className="mb-4">
+        <h2 className="font-display text-2xl font-bold">
+          {list.length > 1 ? `${list[0].name} to ${list[list.length - 1].name}` : "Your route"}
+        </h2>
+        <p className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-ink-2">
+          <span>{list.length} stops</span>
+          {totalKm > 0 && (
+            <span className="tnum">
+              {totalKm.toLocaleString("en-IN")} km, {formatDuration(totalMin)} on the move
+            </span>
+          )}
           {Object.entries(modeCounts).map(([m, n]) => {
             const M = MODE_META[m as TravelMode];
             return (
-              <span key={m} className="chip bg-white text-ink-2 ring-1 ring-line">
-                <M.Icon className="size-3.5" style={{ color: M.color }} /> {n} by {M.label.split(" /")[0].toLowerCase()}
+              <span key={m} className="inline-flex items-center gap-1" title={`${n} by ${M.label}`}>
+                <M.Icon className="size-3.5" style={{ color: M.color }} /> {n}
               </span>
             );
           })}
-        </div>
-      )}
+        </p>
+      </div>
 
-      {list.length > 0 && <RouteMap stops={list} className="mb-5 h-[260px] sm:h-[340px]" />}
+      {list.length > 0 && <RouteMap stops={list} className="mb-4 h-[240px] overflow-hidden rounded-2xl sm:h-[320px]" />}
       {list.length > 0 && <ExplorePanel stops={list} />}
 
       {list.length === 0 ? (

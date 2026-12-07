@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { ConflictError, addExpense, deleteExpense, todayISO, updateExpense, type ExpenseInput } from "@/lib/db";
 import { defaultParticipants, isActiveOn, splitByWeights, splitEqual, validateExact } from "@/lib/engine";
-import { formatMoney, minorToInput, parseAmount } from "@/lib/money";
+import { CURRENCIES, convertMinor, fetchRate, formatMoney, minorToInput, parseAmount, parseRate, rateToInput } from "@/lib/money";
 import { CATEGORIES, type Category, type Expense, type SplitType } from "@/lib/types";
 import { useAuth } from "./auth";
 import { useTrip } from "./trip-context";
@@ -23,10 +23,14 @@ interface FormState {
   weights: Record<string, number>;
   isFixed: boolean;
   notes: string;
+  currency: string; // currency actually paid in
+  rate: string; // trip units per 1 `currency`, as typed
 }
 
-const fromExpense = (e: Expense): FormState => ({
-    amount: minorToInput(e.amount),
+const fromExpense = (e: Expense, tripCurrency: string): FormState => ({
+    amount: minorToInput(e.fx ? e.fx.amount : e.amount),
+    currency: e.fx?.currency ?? tripCurrency,
+    rate: e.fx ? rateToInput(e.fx.rateMicro) : "1",
     title: e.title,
     category: e.category,
     date: e.date,
@@ -50,7 +54,7 @@ function ExpenseForm({ open, expense, preset, onClose }: { open: boolean; expens
   const { trip, members, me, isAdmin, expenses, memberById, tripId } = useTrip();
   const { actor } = useAuth();
   const [f, setF] = useState<FormState>(() => {
-    if (expense) return fromExpense(expense);
+    if (expense) return fromExpense(expense, trip!.currency);
     const t = todayISO();
     const date = preset?.date ?? (t < trip!.startDate ? trip!.startDate : t > trip!.endDate ? trip!.endDate : t);
     const parts = preset?.participants ?? defaultParticipants(members, date);
@@ -66,11 +70,14 @@ function ExpenseForm({ open, expense, preset, onClose }: { open: boolean; expens
         weights: Object.fromEntries(parts.map((p) => [p, 1])),
         isFixed: !!preset?.isFixed,
         notes: "",
+        currency: trip!.currency,
+        rate: "1",
     };
   });
   const [baseVersion, setBaseVersion] = useState(expense?.version ?? 0);
   const [touchedPeople, setTouchedPeople] = useState(!!expense);
   const [busy, setBusy] = useState(false);
+  const [rateState, setRateState] = useState<"idle" | "loading" | "failed">("idle");
   const amountRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
@@ -85,7 +92,22 @@ function ExpenseForm({ open, expense, preset, onClose }: { open: boolean; expens
   // Derived, not stored; our own in-flight save (busy) is not a conflict.
   const conflict = open && !!expense && !busy && (live ? live.version !== baseVersion : true);
 
-  const amount = parseAmount(f.amount || "0");
+  // Paid in another currency? Convert with the (locked) rate; everything below works in trip currency.
+  const foreign = !!trip && f.currency !== trip.currency;
+  const typed = parseAmount(f.amount || "0");
+  const rateMicro = foreign ? parseRate(f.rate) : 1_000_000;
+  const amount = typed === null || rateMicro === null ? null : foreign ? convertMinor(typed, rateMicro) : typed;
+
+  const changeCurrency = async (currency: string) => {
+    if (!trip) return;
+    setF((s) => ({ ...s, currency, rate: currency === trip.currency ? "1" : "" }));
+    if (currency === trip.currency) return setRateState("idle");
+    setRateState("loading");
+    const r = await fetchRate(currency, trip.currency);
+    // Ignore a late answer if the user already picked another currency.
+    setF((s) => (s.currency === currency && r ? { ...s, rate: rateToInput(r) } : s));
+    setRateState(r ? "idle" : "failed");
+  };
 
   const computed = ((): { shares: Record<string, number> | null; error: string | null } => {
     if (amount === null) return { shares: null as Record<string, number> | null, error: amount === null ? "Enter a valid amount" : null };
@@ -150,6 +172,7 @@ function ExpenseForm({ open, expense, preset, onClose }: { open: boolean; expens
       weights: f.splitType === "shares" ? Object.fromEntries(f.participants.map((p) => [p, f.weights[p] ?? 1])) : null,
       isFixed: f.isFixed,
       notes: f.notes.trim(),
+      fx: foreign && typed !== null && rateMicro !== null ? { currency: f.currency, amount: typed, rateMicro } : null,
     };
     setBusy(true);
     try {
@@ -218,7 +241,7 @@ function ExpenseForm({ open, expense, preset, onClose }: { open: boolean; expens
                 <button
                   className="btn-sm btn bg-white text-amber-900 ring-1 ring-amber-300"
                   onClick={() => {
-                    setF(fromExpense(live));
+                    setF(fromExpense(live, trip.currency));
                     setBaseVersion(live.version);
                   }}
                 >
@@ -233,8 +256,21 @@ function ExpenseForm({ open, expense, preset, onClose }: { open: boolean; expens
         )}
 
         {/* Amount + title */}
-        <div className="flex items-center gap-3 rounded-2xl bg-surface p-4">
-          <span className="text-2xl font-bold text-ink-3">{formatMoney(0, cur).replace(/[\d.,\s]/g, "") || cur}</span>
+        <div className="rounded-2xl bg-surface p-4">
+        <div className="flex items-center gap-3">
+          <label className="relative shrink-0">
+            <span className="sr-only">Currency paid in</span>
+            <select
+              value={f.currency}
+              onChange={(e) => changeCurrency(e.target.value)}
+              className="h-11 appearance-none rounded-xl bg-white pl-3 pr-7 text-sm font-bold text-ink ring-1 ring-line outline-none focus:ring-2 focus:ring-brand-400"
+            >
+              {[...new Set([trip.currency, ...CURRENCIES])].map((c) => (
+                <option key={c} value={c}>{c}</option>
+              ))}
+            </select>
+            <span className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-[10px] text-ink-3">▼</span>
+          </label>
           <input
             ref={amountRef}
             inputMode="decimal"
@@ -244,6 +280,29 @@ function ExpenseForm({ open, expense, preset, onClose }: { open: boolean; expens
             onChange={(e) => set("amount", e.target.value.replace(/[^\d.,]/g, ""))}
             aria-label="Amount"
           />
+        </div>
+        {foreign && (
+          <div className="mt-3 flex flex-wrap items-center gap-x-2 gap-y-1 border-t border-line pt-3 text-sm">
+            <span className="text-ink-2">1 {f.currency} =</span>
+            <input
+              inputMode="decimal"
+              className="h-8 w-28 rounded-lg bg-white px-2 text-right font-semibold tnum ring-1 ring-line outline-none focus:ring-2 focus:ring-brand-400"
+              value={f.rate}
+              placeholder={rateState === "loading" ? "…" : "rate"}
+              onChange={(e) => set("rate", e.target.value.replace(/[^\d.]/g, ""))}
+              aria-label={`Exchange rate, ${trip.currency} per ${f.currency}`}
+            />
+            <span className="text-ink-2">{trip.currency}</span>
+            {amount !== null && amount > 0 && <span className="ml-auto font-bold tnum">= {formatMoney(amount, cur)}</span>}
+            <span className="w-full text-xs text-ink-3">
+              {rateState === "loading"
+                ? "Getting today's rate…"
+                : rateState === "failed"
+                  ? "Couldn't get a live rate. Type the rate from your bank or card."
+                  : "Today's rate, editable. It's locked when you save, so balances never shift later."}
+            </span>
+          </div>
+        )}
         </div>
         <input className="input" placeholder="What was it for? e.g. Dinner at Chokhi Dhani" value={f.title} onChange={(e) => set("title", e.target.value)} maxLength={80} aria-label="Title" />
 
