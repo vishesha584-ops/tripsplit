@@ -15,8 +15,8 @@ import { StopSheet, stayDuration, type StopSheetState } from "@/components/stop-
 import { useTrip } from "@/components/trip-context";
 import { EmptyState, MODE_META, Skeleton, dayNumber, formatDateTime, timeAgo } from "@/components/ui";
 import { useLegs } from "@/components/use-legs";
-import { currentStopIndex } from "@/components/route-overview";
 import { formatDuration } from "@/lib/geo";
+import { currentStopIndex } from "@/lib/itinerary";
 import { deleteStop, moveStop, todayISO, updateStop } from "@/lib/db";
 import { TRAVEL_MODES, type Stop, type TravelMode } from "@/lib/types";
 

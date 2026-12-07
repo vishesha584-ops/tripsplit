@@ -79,3 +79,22 @@ export function buildItinerary(
 function order(e: ItineraryEvent) {
   return e.kind === "arrive" ? 0 : e.kind === "leave" ? 1 : e.kind === "travel" ? 2 : 3;
 }
+
+/** Where the group is (or heads next) today, from the stops' arrival/departure dates. */
+export function currentStopIndex(stops: Stop[], today: string): { idx: number; label: string } | null {
+  // On a travel day two stops overlap (leave one, reach the next): the later stop wins.
+  let lastArrived = -1;
+  let here = -1;
+  for (let i = 0; i < stops.length; i++) {
+    const arr = dayOf(stops[i].arrival);
+    const dep = dayOf(stops[i].departure);
+    if (arr && arr <= today) lastArrived = i;
+    if (arr && arr <= today && (!dep || today <= dep)) here = i;
+  }
+  if (here >= 0 && (here < stops.length - 1 || dayOf(stops[here].departure))) return { idx: here, label: "You're here" };
+  if (lastArrived >= 0 && lastArrived < stops.length - 1) {
+    const next = stops[lastArrived + 1];
+    if (!dayOf(next.arrival) || dayOf(next.arrival)! > today) return { idx: lastArrived + 1, label: "Next up" };
+  }
+  return null;
+}

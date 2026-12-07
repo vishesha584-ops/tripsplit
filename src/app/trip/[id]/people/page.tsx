@@ -8,6 +8,7 @@ import { useAuth } from "@/components/auth";
 import { useTrip } from "@/components/trip-context";
 import { useTripUI } from "@/components/trip-ui";
 import { PollsSection } from "@/components/polls";
+import { ActivityFeed } from "@/components/activity-feed";
 import { Avatar, Sheet, Spinner, formatDay } from "@/components/ui";
 import { addGuestMember, removeMember, setTripStatus, todayISO, updateMember, updateTrip } from "@/lib/db";
 import { CURRENCIES } from "@/lib/money";
@@ -113,6 +114,8 @@ export default function PeoplePage() {
           </div>
         </section>
       )}
+
+      <ActivityFeed />
 
       <MemberSheet member={edit} onClose={() => setEdit(null)} />
       <AddGuestSheet open={adding} onClose={() => setAdding(false)} />
