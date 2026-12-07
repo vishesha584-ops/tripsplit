@@ -16,6 +16,7 @@ import {
   getDocs,
   query,
   runTransaction,
+  setDoc,
   updateDoc,
   deleteDoc,
   where,
@@ -25,6 +26,7 @@ import {
 import { generateKeyBetween } from "fractional-indexing";
 import { db } from "./firebase";
 import { splitEqual } from "./engine";
+import type { ExploreCache } from "./explore";
 import type { StopGuide } from "./stop-guide";
 import type { Activity, Category, Expense, Member, Payment, Stop, StopLeg, TravelMode, Trip } from "./types";
 
@@ -365,6 +367,17 @@ export async function cacheStopGuide(tripId: string, stopId: string, guide: Stop
   await updateDoc(doc(sub(db(), tripId, "stops"), stopId), { guide });
 }
 
+/** Save the kinds of experiences I want on this trip (my own member doc only). */
+export async function setMyInterests(tripId: string, memberId: string, interests: string[]) {
+  await updateDoc(doc(sub(db(), tripId, "members"), memberId), { interests });
+}
+
+/** One shared "explore along the route" result per trip, so the group sees the same picks. */
+export const exploreRef = (tripId: string) => doc(db(), "trips", tripId, "ai", "explore");
+export async function cacheExplore(tripId: string, data: Omit<ExploreCache, "generatedAt">) {
+  await setDoc(exploreRef(tripId), { ...data, generatedAt: Date.now() } satisfies ExploreCache);
+}
+
 /** Quietly attach coordinates found by geocoding a typed stop name. */
 export async function cacheStopPlace(tripId: string, stopId: string, place: { lat: number; lng: number; placeLabel: string | null }) {
   await updateDoc(doc(sub(db(), tripId, "stops"), stopId), place).catch(() => {});
@@ -487,14 +500,15 @@ export async function createDemoTrip(actor: Actor) {
   );
   const d = db();
   const b = writeBatch(d);
-  const mk = (name: string, joinDate: string) => {
+  const mk = (name: string, joinDate: string, interests: string[]) => {
     const ref = doc(sub(d, tripId, "members"));
-    b.set(ref, { name, uid: null, role: "member", joinedAt: new Date(joinDate + "T10:00:00").getTime(), joinDate, lastDate: null, colorIdx: colorFor(ref.id) } satisfies Omit<Member, "id">);
+    b.set(ref, { name, uid: null, role: "member", joinedAt: new Date(joinDate + "T10:00:00").getTime(), joinDate, lastDate: null, colorIdx: colorFor(ref.id), interests } satisfies Omit<Member, "id">);
     return ref.id;
   };
-  const riya = mk("Riya", day(1));
-  const karan = mk("Karan", day(1));
-  const neha = mk("Neha", day(4));
+  // Their picks for "Explore along the route", so the demo shows a real group mix.
+  const riya = mk("Riya", day(1), ["nature", "photography", "food"]);
+  const karan = mk("Karan", day(1), ["adventure", "nature", "nightlife"]);
+  const neha = mk("Neha", day(4), ["heritage", "food", "shopping"]);
 
   let prev: string | null = null;
   const stops: [string, TravelMode | null, string | null, string | null, string, number, number][] = [

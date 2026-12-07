@@ -8,6 +8,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/auth";
+import { ExplorePanel } from "@/components/explore-panel";
 import { StopGuidePanel } from "@/components/stop-guide-panel";
 import { StopSheet, stayDuration, type StopSheetState } from "@/components/stop-sheet";
 import { useTrip } from "@/components/trip-context";
@@ -120,6 +121,7 @@ export default function RoutePage() {
       )}
 
       {list.length > 0 && <RouteMap stops={list} className="mb-5 h-[260px] sm:h-[340px]" />}
+      {list.length > 0 && <ExplorePanel stops={list} />}
 
       {list.length === 0 ? (
         <div className="card">

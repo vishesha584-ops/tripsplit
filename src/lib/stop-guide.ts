@@ -44,6 +44,7 @@ export interface StopGuideRequest {
   departure: string | null;
   stay: string | null;
   groupSize: number;
+  interests?: string[]; // group's travel style labels, most popular first
 }
 
 export function guideKey(s: { name: string; lat?: number | null; lng?: number | null }) {

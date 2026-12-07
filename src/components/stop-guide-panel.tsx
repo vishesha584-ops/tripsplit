@@ -4,6 +4,7 @@ import { Check, ChevronDown, Clock, Lightbulb, MapPin, Plus, RefreshCw, Sparkles
 import { useState } from "react";
 import { toast } from "sonner";
 import { cacheStopGuide, updateStop } from "@/lib/db";
+import { groupInterests } from "@/lib/explore";
 import { auth } from "@/lib/firebase";
 import { guideKey, type StopGuide, type StopGuideContent } from "@/lib/stop-guide";
 import type { Stop } from "@/lib/types";
@@ -44,6 +45,7 @@ export function StopGuidePanel({ stop, prev, next }: { stop: Stop; prev: Stop | 
           departure: stop.departure,
           stay: stayDuration(stop) || null,
           groupSize: members.length,
+          interests: groupInterests(members).map((i) => i.id),
         }),
       });
       const data = (await res.json().catch(() => ({}))) as { guide?: StopGuideContent; provider?: string; error?: string };

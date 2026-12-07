@@ -52,10 +52,10 @@ service cloud.firestore {
               && request.resource.data.uid == request.auth.uid
               && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['uid'])
               && isMemberAfter(tripId))
-          // edit your own name / UPI id
+          // edit your own name / UPI id / travel interests
           || (isMember(tripId)
               && resource.data.uid == request.auth.uid
-              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'upiId']));
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'upiId', 'interests']));
         allow delete: if isAdmin(tripId);
       }
 
@@ -71,6 +71,11 @@ service cloud.firestore {
         allow update: if isMember(tripId) && tripOpen(tripId)
           && request.resource.data.version == resource.data.version + 1;
         allow delete: if isMember(tripId) && tripOpen(tripId);
+      }
+
+      // Cached AI suggestions shared by the group (explore along the route).
+      match /ai/{docId} {
+        allow read, write: if isMember(tripId);
       }
 
       match /payments/{paymentId} {

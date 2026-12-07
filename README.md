@@ -25,16 +25,18 @@ Built for **GDG IIT Patna × Hack2Skill: TripSplit**.
 1. **Route map with real road times.** An interactive map of the whole route: numbered stops, legs drawn in their travel-mode colour, real road routes for car, bus, two-wheeler and walking legs, and dashed arcs for train and flight. Every leg chip shows its time and distance (e.g. *Car · 1h 43m, 133 km*), and the route header shows the trip total. Changing a stop or mode updates the map for everyone.
 2. **Place search when adding stops.** Type "Pushk…" and pick *Pushkar, Rajasthan*. Suggestions are biased towards the neighbouring stop, so the right Ajmer is found.
 3. **AI guide for every stop (Google Gemini, free tier).** Open *Places, food and tips* on any stop for 3–5 sights (with time needed), local food to try and practical tips, tailored to the group's time there and the stops before and after. One tap adds a sight to the stop's notes. The guide is generated once and cached on the stop, so the whole group shares it; it shows *Refresh* if the stop changes. **Suggestions only: the AI never touches expenses or the settlement.**
-4. **UPI settle-up.** Add your UPI ID and others get a *Pay via UPI* button with the amount pre-filled (`upi://pay` deep link).
-5. **Mark as paid / undo.** Record settlement payments; balances and the plan update for everyone.
-6. **Live activity feed.** "Riya added Dinner · ₹2,400", "Aman moved Ajmer in the route", and so on.
-7. **Edit-conflict protection.** If someone saves an expense you're editing, you're warned and can *load their version* or *keep yours*. Nothing is overwritten silently.
-8. **Guest members and claiming seats.** Admins can add friends who don't use the app. When those friends open the invite link they can claim their name and history.
-9. **Balances over time.** A slider replays running balances day by day.
-10. **Offline-first.** Firestore's persistent cache lets you add expenses with no signal; they sync when you reconnect.
-11. **CSV export and print/PDF** of the summary.
-12. **Search and filters** on expenses (category, "involving me"), grouped by trip day with daily totals and *your share* on every row.
-13. **Mobile-first UI** with a bottom tab bar, quick-add expense button and bottom sheets; adding an expense is amount → title → done.
+4. **Explore along the route, matched to the group's vibe (AI).** Each person picks the kinds of experiences they want (nature, adventure, history and heritage, spiritual, food, wildlife, relaxing, nightlife, shopping, photo spots, offbeat). The group's mix, with how many people want each, goes to the AI, which suggests 4–6 real places *on the way* between stops or *near* a stop, each with why it fits, time needed, detour and which interests it serves. One tap adds an on-the-way place as a new stop in the right spot (the map and leg times update for everyone), or adds a nearby place to that stop's notes. Results are shared by the whole group and marked out of date when the route or picks change. The stop guide also leans towards the group's interests.
+5. **Trip overview at a glance.** The Overview has a route card: stops, total distance, time on the move, nights, a mini map, a compact itinerary with each leg's mode, km and time, and a *You're here / Next up* marker from today's date.
+6. **UPI settle-up.** Add your UPI ID and others get a *Pay via UPI* button with the amount pre-filled (`upi://pay` deep link).
+7. **Mark as paid / undo.** Record settlement payments; balances and the plan update for everyone.
+8. **Live activity feed.** "Riya added Dinner · ₹2,400", "Aman moved Ajmer in the route", and so on.
+9. **Edit-conflict protection.** If someone saves an expense you're editing, you're warned and can *load their version* or *keep yours*. Nothing is overwritten silently.
+10. **Guest members and claiming seats.** Admins can add friends who don't use the app. When those friends open the invite link they can claim their name and history.
+11. **Balances over time.** A slider replays running balances day by day.
+12. **Offline-first.** Firestore's persistent cache lets you add expenses with no signal; they sync when you reconnect.
+13. **CSV export and print/PDF** of the summary.
+14. **Search and filters** on expenses (category, "involving me"), grouped by trip day with daily totals and *your share* on every row.
+15. **Mobile-first UI** with a bottom tab bar, quick-add expense button and bottom sheets; adding an expense is amount → title → done.
 
 ## Tech stack
 - **Next.js 16** (App Router, React 19, TypeScript) + **Tailwind CSS v4**
@@ -49,10 +51,10 @@ Built for **GDG IIT Patna × Hack2Skill: TripSplit**.
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) tiles + [Leaflet](https://leafletjs.com) | Route map | A message is shown; the route list keeps working |
 | [Photon](https://photon.komoot.io) (OSM data) | Place suggestions when adding stops | The field works as plain text; the stop is saved without a pin and geocoded later |
 | [FOSSGIS OSRM](https://routing.openstreetmap.de) | Road route, time and distance per leg | Falls back to a straight-line estimate (marked "≈") |
-| [Google Gemini API](https://aistudio.google.com) (free tier: `gemini-3.8-flash`, falling back to `gemini-3.5-flash-lite`) | AI guide per stop | Rate-limited or overloaded models fall through to the next free model; otherwise a clear message with *Try again*. The rest of the app is unaffected |
+| [Google Gemini API](https://aistudio.google.com) (free tier: `gemini-3.8-flash`, falling back to `gemini-3.5-flash-lite`) | AI guide per stop and *Explore along the route* | Rate-limited or overloaded models fall through to the next free model; otherwise a clear message with *Try again*. The rest of the app is unaffected |
 | [Claude API](https://platform.claude.com) (optional) | AI guide per stop, only if `ANTHROPIC_API_KEY` is set and `GEMINI_API_KEY` isn't | Same as above |
 
-**AI guide details:** the call runs in a Next.js route handler (`src/app/api/stop-guide/route.ts`) so the key stays on the server. It only answers signed-in TripSplit users (the Firebase ID token is verified against Google's public keys), caps input sizes and rate-limits each user. One Zod schema defines the guide: Gemini gets it as a JSON Schema (`responseJsonSchema`) and the answer is validated again with Zod; the optional Claude path uses structured outputs with the same schema. Results are cached on the stop in Firestore, so each stop costs one call for the whole group.
+**AI guide details:** the calls run in Next.js route handlers (`src/app/api/stop-guide/route.ts`, `src/app/api/explore/route.ts`, shared code in `src/lib/server/ai.ts`) so the key stays on the server. It only answers signed-in TripSplit users (the Firebase ID token is verified against Google's public keys), caps input sizes and rate-limits each user. One Zod schema defines the guide: Gemini gets it as a JSON Schema (`responseJsonSchema`) and the answer is validated again with Zod; the optional Claude path uses structured outputs with the same schema. Results are cached in Firestore (the guide on its stop, route suggestions in `trips/{id}/ai/explore`), so each costs one call for the whole group. Explore suggestions point at a numbered stop; the server drops any that don't match a real stop.
 
 Train and flight legs are always estimated (rail and air aren't routed). Leg results are cached on the stop in Firestore, so each leg is computed once for the whole group (not once per viewer), and the map keeps working if a service is down. Requests use timeouts and are debounced and spaced out to respect the services' fair-use policies.
 

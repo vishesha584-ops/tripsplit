@@ -1,6 +1,6 @@
 "use client";
 import clsx from "clsx";
-import { ArrowRight, Clock, MapPin, Moon, Route as RouteIcon } from "lucide-react";
+import { ArrowRight, Clock, Compass, MapPin, Moon, Route as RouteIcon } from "lucide-react";
 import dynamic from "next/dynamic";
 import Link from "next/link";
 import { stayDuration } from "@/components/stop-sheet";
@@ -144,6 +144,15 @@ export function RouteOverview({ tripId, stops, startDate, endDate }: { tripId: s
           })}
         </ol>
       </div>
+
+      <Link
+        href={`${base}/route#explore`}
+        className="flex items-center gap-2.5 border-t border-line bg-marigold-50 px-4 py-3 text-sm font-semibold text-ink transition hover:bg-marigold-100 sm:px-5"
+      >
+        <Compass className="size-4 text-marigold-600" />
+        <span className="flex-1">Nature, adventure, food? Pick your vibe and find places on the way</span>
+        <ArrowRight className="size-4 text-ink-3" />
+      </Link>
     </section>
   );
 }

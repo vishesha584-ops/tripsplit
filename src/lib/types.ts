@@ -55,6 +55,7 @@ export interface Member {
   lastDate: string | null; // YYYY-MM-DD: last trip day they are charged for (null = still on trip)
   colorIdx: number;
   upiId?: string | null;
+  interests?: string[]; // kinds of experiences this person wants (lib/explore INTERESTS ids)
 }
 
 export interface Stop {
