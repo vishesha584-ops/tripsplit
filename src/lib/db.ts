@@ -25,6 +25,7 @@ import {
 import { generateKeyBetween } from "fractional-indexing";
 import { db } from "./firebase";
 import { splitEqual } from "./engine";
+import type { StopGuide } from "./stop-guide";
 import type { Activity, Category, Expense, Member, Payment, Stop, StopLeg, TravelMode, Trip } from "./types";
 
 export class ConflictError extends Error {
@@ -357,6 +358,11 @@ export async function updateStop(tripId: string, stopId: string, patch: Partial<
  */
 export async function cacheStopLeg(tripId: string, stopId: string, leg: StopLeg) {
   await updateDoc(doc(sub(db(), tripId, "stops"), stopId), { leg }).catch(() => {});
+}
+
+/** Save AI suggestions on the stop so the whole group sees them without another AI call. */
+export async function cacheStopGuide(tripId: string, stopId: string, guide: StopGuide) {
+  await updateDoc(doc(sub(db(), tripId, "stops"), stopId), { guide });
 }
 
 /** Quietly attach coordinates found by geocoding a typed stop name. */

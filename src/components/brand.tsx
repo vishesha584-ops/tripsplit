@@ -20,9 +20,12 @@ export function Logo({ small }: { small?: boolean }) {
   );
 }
 
+// Google sign-in needs the Google provider enabled in Firebase Auth; until then the button is hidden.
+const GOOGLE_SIGNIN = process.env.NEXT_PUBLIC_GOOGLE_SIGNIN === "1";
+
 export function AccountButton() {
   const { user, signInGoogle, name } = useAuth();
-  if (!user) return null;
+  if (!user || (user.isAnonymous && !GOOGLE_SIGNIN)) return null;
   if (!user.isAnonymous)
     return (
       <span className="hidden sm:inline-flex items-center gap-2 text-sm text-ink-2">

@@ -1,3 +1,5 @@
+import type { StopGuide } from "./stop-guide";
+
 // Shared domain types. All money is stored as integer minor units (paise/cents)
 // so that arithmetic is exact and splits always add up to the total.
 
@@ -68,6 +70,7 @@ export interface Stop {
   lng?: number | null;
   placeLabel?: string | null; // e.g. "Rajasthan, India"
   leg?: StopLeg | null; // cached route of the leg arriving at this stop (shared by all devices)
+  guide?: StopGuide | null; // cached AI suggestions for this stop (shared by all devices)
   updatedAt: number;
   updatedBy: string;
 }

@@ -8,6 +8,7 @@ import dynamic from "next/dynamic";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/auth";
+import { StopGuidePanel } from "@/components/stop-guide-panel";
 import { StopSheet, stayDuration, type StopSheetState } from "@/components/stop-sheet";
 import { useTrip } from "@/components/trip-context";
 import { EmptyState, MODE_META, Skeleton, formatDateTime, timeAgo } from "@/components/ui";
@@ -135,6 +136,7 @@ export default function RoutePage() {
                   index={i}
                   total={list.length}
                   prev={list[i - 1] ?? null}
+                  next={list[i + 1] ?? null}
                   onEdit={() => setSheet({ kind: "edit", stop: s, isFirst: i === 0 })}
                   onInsertBefore={() => setSheet({ kind: "insert", prev: list[i - 1] ?? null, next: s })}
                   onDelete={() => remove(s)}
@@ -162,6 +164,7 @@ function StationRow({
   index,
   total,
   prev,
+  next,
   onEdit,
   onInsertBefore,
   onDelete,
@@ -172,6 +175,7 @@ function StationRow({
   index: number;
   total: number;
   prev: Stop | null;
+  next: Stop | null;
   onEdit: () => void;
   onInsertBefore: () => void;
   onDelete: () => void;
@@ -287,6 +291,7 @@ function StationRow({
           <p className="mt-2 text-[11px] text-ink-3">
             Edited by {stop.updatedBy}, {timeAgo(stop.updatedAt)}
           </p>
+          <StopGuidePanel stop={stop} prev={prev} next={next} />
         </div>
       </div>
     </li>

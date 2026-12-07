@@ -24,14 +24,14 @@ Built for **GDG IIT Patna × Hack2Skill: TripSplit**.
 ### Extra features
 1. **Route map with real road times.** An interactive map of the whole route: numbered stops, legs drawn in their travel-mode colour, real road routes for car, bus, two-wheeler and walking legs, and dashed arcs for train and flight. Every leg chip shows its time and distance (e.g. *Car · 1h 43m, 133 km*), and the route header shows the trip total. Changing a stop or mode updates the map for everyone.
 2. **Place search when adding stops.** Type "Pushk…" and pick *Pushkar, Rajasthan*. Suggestions are biased towards the neighbouring stop, so the right Ajmer is found.
-3. **UPI settle-up.** Add your UPI ID and others get a *Pay via UPI* button with the amount pre-filled (`upi://pay` deep link).
-4. **Mark as paid / undo.** Record settlement payments; balances and the plan update for everyone.
-5. **Live activity feed.** "Riya added Dinner · ₹2,400", "Aman moved Ajmer in the route", and so on.
-6. **Edit-conflict protection.** If someone saves an expense you're editing, you're warned and can *load their version* or *keep yours*. Nothing is overwritten silently.
-7. **Guest members and claiming seats.** Admins can add friends who don't use the app. When those friends open the invite link they can claim their name and history.
-8. **Balances over time.** A slider replays running balances day by day.
-9. **Offline-first.** Firestore's persistent cache lets you add expenses with no signal; they sync when you reconnect.
-10. **Google sign-in upgrade.** Start with zero friction (anonymous). Linking Google keeps your trips and carries them across devices.
+3. **AI guide for every stop (Claude).** Open *Places, food and tips* on any stop for 3–5 sights (with time needed), local food to try and practical tips, tailored to the group's time there and the stops before and after. One tap adds a sight to the stop's notes. The guide is generated once and cached on the stop, so the whole group shares it; it shows *Refresh* if the stop changes. **Suggestions only: the AI never touches expenses or the settlement.**
+4. **UPI settle-up.** Add your UPI ID and others get a *Pay via UPI* button with the amount pre-filled (`upi://pay` deep link).
+5. **Mark as paid / undo.** Record settlement payments; balances and the plan update for everyone.
+6. **Live activity feed.** "Riya added Dinner · ₹2,400", "Aman moved Ajmer in the route", and so on.
+7. **Edit-conflict protection.** If someone saves an expense you're editing, you're warned and can *load their version* or *keep yours*. Nothing is overwritten silently.
+8. **Guest members and claiming seats.** Admins can add friends who don't use the app. When those friends open the invite link they can claim their name and history.
+9. **Balances over time.** A slider replays running balances day by day.
+10. **Offline-first.** Firestore's persistent cache lets you add expenses with no signal; they sync when you reconnect.
 11. **CSV export and print/PDF** of the summary.
 12. **Search and filters** on expenses (category, "involving me"), grouped by trip day with daily totals and *your share* on every row.
 13. **Mobile-first UI** with a bottom tab bar, quick-add expense button and bottom sheets; adding an expense is amount → title → done.
@@ -39,9 +39,9 @@ Built for **GDG IIT Patna × Hack2Skill: TripSplit**.
 ## Tech stack
 - **Next.js 16** (App Router, React 19, TypeScript) + **Tailwind CSS v4**
 - **Firebase**: Cloud Firestore (real-time listeners, transactions, offline cache), Firebase Auth (anonymous + Google), security rules
-- **Recharts** for charts, **Leaflet** for the map, **dnd-kit** for drag-to-reorder, **fractional-indexing** for conflict-free ordering, lucide icons, sonner toasts, qrcode.react
+- **Claude API** (`@anthropic-ai/sdk`, Claude Opus 5.5) for the AI stop guide, **Recharts** for charts, **Leaflet** for the map, **dnd-kit** for drag-to-reorder, **fractional-indexing** for conflict-free ordering, lucide icons, sonner toasts, qrcode.react
 - **Vitest** for unit tests and emulator-backed integration tests
-- Open-source libraries used (declared per hackathon rules): next, react, firebase, recharts, leaflet, @dnd-kit/*, fractional-indexing, lucide-react, sonner, qrcode.react, clsx, nanoid, vitest, firebase-tools, playwright-core (screenshots only). Started from `create-next-app`.
+- Open-source libraries used (declared per hackathon rules): next, react, firebase, @anthropic-ai/sdk, zod, jose, recharts, leaflet, @dnd-kit/*, fractional-indexing, lucide-react, sonner, qrcode.react, clsx, nanoid, vitest, firebase-tools, playwright-core (screenshots only). Started from `create-next-app`.
 
 ## External services (free, no API keys) and failure handling
 | Service | Used for | If it fails |
@@ -49,6 +49,9 @@ Built for **GDG IIT Patna × Hack2Skill: TripSplit**.
 | [OpenStreetMap](https://www.openstreetmap.org/copyright) tiles + [Leaflet](https://leafletjs.com) | Route map | A message is shown; the route list keeps working |
 | [Photon](https://photon.komoot.io) (OSM data) | Place suggestions when adding stops | The field works as plain text; the stop is saved without a pin and geocoded later |
 | [FOSSGIS OSRM](https://routing.openstreetmap.de) | Road route, time and distance per leg | Falls back to a straight-line estimate (marked "≈") |
+| [Claude API](https://platform.claude.com) (Claude Opus 5.5) | AI guide per stop | A clear message with *Try again*; the rest of the app is unaffected |
+
+**AI guide details:** the call runs in a Next.js route handler (`src/app/api/stop-guide/route.ts`) so the key stays on the server. It only answers signed-in TripSplit users (the Firebase ID token is verified against Google's public keys), caps input sizes and rate-limits each user. It uses structured outputs (a Zod schema) so the response is always valid JSON, `effort: "low"` for quick suggestions, and server-side refusal fallbacks. Results are cached on the stop in Firestore, so each stop costs one call for the whole group.
 
 Train and flight legs are always estimated (rail and air aren't routed). Leg results are cached on the stop in Firestore, so each leg is computed once for the whole group (not once per viewer), and the map keeps working if a service is down. Requests use timeouts and are debounced and spaced out to respect the services' fair-use policies.
 
@@ -104,6 +107,8 @@ npm run dev
 | Variable | Description |
 |---|---|
 | `NEXT_PUBLIC_FIREBASE_API_KEY` … `NEXT_PUBLIC_FIREBASE_APP_ID` | Firebase web app config (it's public by design; access is protected by the security rules) |
+| `ANTHROPIC_API_KEY` | Server-only key for the AI stop guide (Claude Console → API keys). Optional: without it the guide shows "not set up" and everything else works. |
+| `NEXT_PUBLIC_GOOGLE_SIGNIN` | Set to `1` after enabling the Google provider in Firebase Auth to show *Sign in with Google* |
 | `NEXT_PUBLIC_USE_FIREBASE_EMULATOR` | Set to `1` to run against the local emulator, with no Firebase project needed |
 
 ### Run locally without a Firebase project
