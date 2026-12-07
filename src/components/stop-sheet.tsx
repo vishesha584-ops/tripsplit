@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { addStop, updateStop } from "@/lib/db";
 import { TRAVEL_MODES, type Stop, type TravelMode } from "@/lib/types";
 import { useAuth } from "./auth";
+import { PlaceInput, type PlaceValue } from "./place-input";
 import { useTrip } from "./trip-context";
 import { MODE_META, Sheet, Spinner } from "./ui";
 
@@ -25,10 +26,16 @@ function StopForm({ state, onClose }: { state: Exclude<StopSheetState, { kind: "
   const [f, setF] = useState(() => {
     if (state.kind === "edit") {
       const s = state.stop;
-      return { name: s.name, mode: (s.modeFromPrev ?? "car") as TravelMode, arrival: s.arrival ?? "", departure: s.departure ?? "", stayNote: s.stayNote ?? "", notes: s.notes ?? "" };
+      return {
+        place: { name: s.name, lat: s.lat ?? null, lng: s.lng ?? null, label: s.placeLabel ?? null } as PlaceValue,
+        mode: (s.modeFromPrev ?? "car") as TravelMode, arrival: s.arrival ?? "", departure: s.departure ?? "", stayNote: s.stayNote ?? "", notes: s.notes ?? "",
+      };
     }
-    return { name: "", mode: (state.next?.modeFromPrev ?? "car") as TravelMode, arrival: "", departure: "", stayNote: "", notes: "" };
+    return { place: { name: "", lat: null, lng: null, label: null } as PlaceValue, mode: (state.next?.modeFromPrev ?? "car") as TravelMode, arrival: "", departure: "", stayNote: "", notes: "" };
   });
+  // Bias suggestions towards the neighbouring stop so "Ajmer" finds the one in Rajasthan.
+  const neighbour = state.kind === "edit" ? null : state.prev ?? state.next;
+  const near = neighbour && typeof neighbour.lat === "number" && typeof neighbour.lng === "number" ? { lat: neighbour.lat, lng: neighbour.lng } : null;
   const [busy, setBusy] = useState(false);
 
   const showMode = state.kind === "edit" ? !state.isFirst : state.prev !== null;
@@ -43,11 +50,14 @@ function StopForm({ state, onClose }: { state: Exclude<StopSheetState, { kind: "
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!actor || !f.name.trim()) return;
+    if (!actor || !f.place.name.trim()) return;
     if (f.arrival && f.departure && f.departure < f.arrival) return toast.error("Departure must be after arrival");
     setBusy(true);
     const data = {
-      name: f.name.trim(),
+      name: f.place.name.trim(),
+      lat: f.place.lat,
+      lng: f.place.lng,
+      placeLabel: f.place.label,
       modeFromPrev: showMode ? f.mode : null,
       arrival: f.arrival || null,
       departure: f.departure || null,
@@ -71,7 +81,8 @@ function StopForm({ state, onClose }: { state: Exclude<StopSheetState, { kind: "
       <form onSubmit={submit} className="space-y-4 pb-2">
         <div>
           <label className="label" htmlFor="st-name">Place</label>
-          <input id="st-name" autoFocus className="input" required value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="e.g. Ajmer" maxLength={60} />
+          <PlaceInput id="st-name" autoFocus required value={f.place} near={near} onChange={(place) => setF({ ...f, place })} placeholder="Search a town or place, e.g. Ajmer" />
+          <p className="mt-1 text-xs text-ink-3">{f.place.lat !== null ? `Pinned${f.place.label ? ` in ${f.place.label}` : ""}.` : "Pick a suggestion to pin it on the map."}</p>
         </div>
         {showMode && (
           <div>
@@ -115,7 +126,7 @@ function StopForm({ state, onClose }: { state: Exclude<StopSheetState, { kind: "
           <label className="label" htmlFor="st-notes">Notes</label>
           <textarea id="st-notes" className="input h-auto min-h-[80px] py-2.5" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder="Hotel address, things to see, meeting point…" maxLength={500} />
         </div>
-        <button className="btn-primary h-12 w-full" disabled={busy || !f.name.trim()}>
+        <button className="btn-primary h-12 w-full" disabled={busy || !f.place.name.trim()}>
           {busy && <Spinner />} {state.kind === "edit" ? "Save stop" : "Add stop"}
         </button>
       </form>

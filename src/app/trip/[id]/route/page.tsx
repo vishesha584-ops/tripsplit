@@ -4,14 +4,23 @@ import { SortableContext, arrayMove, sortableKeyboardCoordinates, useSortable, v
 import { CSS } from "@dnd-kit/utilities";
 import clsx from "clsx";
 import { ChevronDown, ChevronUp, Clock, GripVertical, MapPin, Pencil, Plus, Trash } from "lucide-react";
+import dynamic from "next/dynamic";
 import { useState } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/auth";
 import { StopSheet, stayDuration, type StopSheetState } from "@/components/stop-sheet";
 import { useTrip } from "@/components/trip-context";
-import { EmptyState, MODE_META, formatDateTime, timeAgo } from "@/components/ui";
+import { EmptyState, MODE_META, Skeleton, formatDateTime, timeAgo } from "@/components/ui";
+import { useLegs } from "@/components/use-legs";
+import { formatDuration } from "@/lib/geo";
 import { deleteStop, moveStop, updateStop } from "@/lib/db";
 import { TRAVEL_MODES, type Stop, type TravelMode } from "@/lib/types";
+
+// Leaflet needs `window`: load the map only in the browser.
+const RouteMap = dynamic(() => import("@/components/route-map").then((m) => m.RouteMap), {
+  ssr: false,
+  loading: () => <Skeleton className="h-full w-full" />,
+});
 
 export default function RoutePage() {
   const { stops, tripId } = useTrip();
@@ -20,6 +29,7 @@ export default function RoutePage() {
   // Local order while a move is in flight so the list never jumps back.
   const [optimistic, setOptimistic] = useState<Stop[] | null>(null);
   const list = optimistic ?? stops;
+  useLegs(tripId, stops);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -71,6 +81,9 @@ export default function RoutePage() {
     }
   };
 
+  const legs = list.slice(1).map((s) => s.leg).filter(Boolean);
+  const totalKm = legs.reduce((sum, l) => sum + (l?.km ?? 0), 0);
+  const totalMin = legs.reduce((sum, l) => sum + (l?.minutes ?? 0), 0);
   const modeCounts = list.slice(1).reduce<Record<string, number>>((acc, s) => {
     if (s.modeFromPrev) acc[s.modeFromPrev] = (acc[s.modeFromPrev] ?? 0) + 1;
     return acc;
@@ -82,7 +95,13 @@ export default function RoutePage() {
         <div>
           <h2 className="font-display text-2xl font-bold">Route</h2>
           <p className="text-sm text-ink-2">
-            {list.length} stops, {Math.max(0, list.length - 1)} legs. Drag to reorder, tap a leg to change how you travel.
+            {list.length} stops, {Math.max(0, list.length - 1)} legs
+            {totalKm > 0 && (
+              <>
+                , about <b className="text-ink">{totalKm.toLocaleString("en-IN")} km</b> and <b className="text-ink">{formatDuration(totalMin)}</b> of travel
+              </>
+            )}
+            . Drag to reorder, tap a leg to change how you travel.
           </p>
         </div>
       </div>
@@ -98,6 +117,8 @@ export default function RoutePage() {
           })}
         </div>
       )}
+
+      {list.length > 0 && <RouteMap stops={list} className="mb-5 h-[260px] sm:h-[340px]" />}
 
       {list.length === 0 ? (
         <div className="card">
@@ -182,6 +203,12 @@ function StationRow({
               <span className="text-ink">{M.label}</span>
               <ChevronDown className="size-3.5 text-ink-3" />
             </button>
+            {stop.leg && (
+              <span className="text-[12px] font-semibold text-ink-2 tnum" title={stop.leg.source === "estimate" ? "Estimated from distance" : "Road route from OpenStreetMap"}>
+                {stop.leg.source === "estimate" ? "≈ " : ""}
+                {formatDuration(stop.leg.minutes)}, {stop.leg.km.toLocaleString("en-IN")} km
+              </span>
+            )}
             <button onClick={onInsertBefore} className="chip h-8 bg-transparent text-ink-3 hover:bg-white hover:text-brand-700" aria-label={`Add a stop between ${prev?.name} and ${stop.name}`}>
               <Plus className="size-3.5" /> Stop here
             </button>

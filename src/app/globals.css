@@ -131,6 +131,9 @@ body {
 @utility font-display { font-family: var(--font-display); letter-spacing: -0.02em; }
 
 :focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+/* Map tiles: quieter, cooler base so mode-coloured route lines stand out */
+.ts-tiles { filter: grayscale(0.85) brightness(1.06) contrast(0.92); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
 }

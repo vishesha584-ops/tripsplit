@@ -22,24 +22,35 @@ Built for **GDG IIT Patna × Hack2Skill: TripSplit**.
 | Real-time collaboration | Every screen streams live from Firestore. A sync indicator shows *Live*, *Syncing…* or *Offline*. |
 
 ### Extra features
-1. **UPI settle-up.** Add your UPI ID and others get a *Pay via UPI* button with the amount pre-filled (`upi://pay` deep link).
-2. **Mark as paid / undo.** Record settlement payments; balances and the plan update for everyone.
-3. **Live activity feed.** "Riya added Dinner · ₹2,400", "Aman moved Ajmer in the route", and so on.
-4. **Edit-conflict protection.** If someone saves an expense you're editing, you're warned and can *load their version* or *keep yours*. Nothing is overwritten silently.
-5. **Guest members and claiming seats.** Admins can add friends who don't use the app. When those friends open the invite link they can claim their name and history.
-6. **Balances over time.** A slider replays running balances day by day.
-7. **Offline-first.** Firestore's persistent cache lets you add expenses with no signal; they sync when you reconnect.
-8. **Google sign-in upgrade.** Start with zero friction (anonymous). Linking Google keeps your trips and carries them across devices.
-9. **CSV export and print/PDF** of the summary.
-10. **Search and filters** on expenses (category, "involving me"), grouped by trip day with daily totals and *your share* on every row.
-11. **Mobile-first UI** with a bottom tab bar, quick-add expense button and bottom sheets; adding an expense is amount → title → done.
+1. **Route map with real road times.** An interactive map of the whole route: numbered stops, legs drawn in their travel-mode colour, real road routes for car, bus, two-wheeler and walking legs, and dashed arcs for train and flight. Every leg chip shows its time and distance (e.g. *Car · 1h 43m, 133 km*), and the route header shows the trip total. Changing a stop or mode updates the map for everyone.
+2. **Place search when adding stops.** Type "Pushk…" and pick *Pushkar, Rajasthan*. Suggestions are biased towards the neighbouring stop, so the right Ajmer is found.
+3. **UPI settle-up.** Add your UPI ID and others get a *Pay via UPI* button with the amount pre-filled (`upi://pay` deep link).
+4. **Mark as paid / undo.** Record settlement payments; balances and the plan update for everyone.
+5. **Live activity feed.** "Riya added Dinner · ₹2,400", "Aman moved Ajmer in the route", and so on.
+6. **Edit-conflict protection.** If someone saves an expense you're editing, you're warned and can *load their version* or *keep yours*. Nothing is overwritten silently.
+7. **Guest members and claiming seats.** Admins can add friends who don't use the app. When those friends open the invite link they can claim their name and history.
+8. **Balances over time.** A slider replays running balances day by day.
+9. **Offline-first.** Firestore's persistent cache lets you add expenses with no signal; they sync when you reconnect.
+10. **Google sign-in upgrade.** Start with zero friction (anonymous). Linking Google keeps your trips and carries them across devices.
+11. **CSV export and print/PDF** of the summary.
+12. **Search and filters** on expenses (category, "involving me"), grouped by trip day with daily totals and *your share* on every row.
+13. **Mobile-first UI** with a bottom tab bar, quick-add expense button and bottom sheets; adding an expense is amount → title → done.
 
 ## Tech stack
 - **Next.js 16** (App Router, React 19, TypeScript) + **Tailwind CSS v4**
 - **Firebase**: Cloud Firestore (real-time listeners, transactions, offline cache), Firebase Auth (anonymous + Google), security rules
-- **Recharts** for charts, **dnd-kit** for drag-to-reorder, **fractional-indexing** for conflict-free ordering, lucide icons, sonner toasts, qrcode.react
+- **Recharts** for charts, **Leaflet** for the map, **dnd-kit** for drag-to-reorder, **fractional-indexing** for conflict-free ordering, lucide icons, sonner toasts, qrcode.react
 - **Vitest** for unit tests and emulator-backed integration tests
-- Open-source libraries used (declared per hackathon rules): next, react, firebase, recharts, @dnd-kit/*, fractional-indexing, lucide-react, sonner, qrcode.react, clsx, nanoid, vitest, firebase-tools, playwright-core (screenshots only). Started from `create-next-app`.
+- Open-source libraries used (declared per hackathon rules): next, react, firebase, recharts, leaflet, @dnd-kit/*, fractional-indexing, lucide-react, sonner, qrcode.react, clsx, nanoid, vitest, firebase-tools, playwright-core (screenshots only). Started from `create-next-app`.
+
+## External services (free, no API keys) and failure handling
+| Service | Used for | If it fails |
+|---|---|---|
+| [OpenStreetMap](https://www.openstreetmap.org/copyright) tiles + [Leaflet](https://leafletjs.com) | Route map | A message is shown; the route list keeps working |
+| [Photon](https://photon.komoot.io) (OSM data) | Place suggestions when adding stops | The field works as plain text; the stop is saved without a pin and geocoded later |
+| [FOSSGIS OSRM](https://routing.openstreetmap.de) | Road route, time and distance per leg | Falls back to a straight-line estimate (marked "≈") |
+
+Train and flight legs are always estimated (rail and air aren't routed). Leg results are cached on the stop in Firestore, so each leg is computed once for the whole group (not once per viewer), and the map keeps working if a service is down. Requests use timeouts and are debounced and spaced out to respect the services' fair-use policies.
 
 ## How the money logic works
 All money logic is plain, deterministic TypeScript in [`src/lib/engine.ts`](src/lib/engine.ts). No LLM is involved. Amounts are stored as **integer paise**, so there is no floating-point drift.

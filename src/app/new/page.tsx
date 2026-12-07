@@ -1,5 +1,5 @@
 "use client";
-import { ArrowLeft, Flag, MapPin } from "lucide-react";
+import { ArrowLeft, Flag } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -7,6 +7,7 @@ import { toast } from "sonner";
 import { useAuth } from "@/components/auth";
 import { Logo } from "@/components/brand";
 import { SetupNotice } from "@/components/setup-notice";
+import { PlaceInput, type PlaceValue } from "@/components/place-input";
 import { Spinner } from "@/components/ui";
 import { addDaysISO, createTrip, todayISO } from "@/lib/db";
 import { firebaseConfigured } from "@/lib/firebase";
@@ -35,12 +36,12 @@ function NewTrip() {
   const [f, setF] = useState({
     you: name,
     name: "",
-    origin: "",
-    destination: "",
     startDate: todayISO(),
     endDate: addDaysISO(todayISO(), 4),
     currency: "INR",
   });
+  const [origin, setOrigin] = useState<PlaceValue>({ name: "", lat: null, lng: null, label: null });
+  const [dest, setDest] = useState<PlaceValue>({ name: "", lat: null, lng: null, label: null });
   const [busy, setBusy] = useState(false);
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF({ ...f, [k]: e.target.value });
 
@@ -53,8 +54,9 @@ function NewTrip() {
       const you = (f.you || name).trim();
       if (you !== name) await setName(you);
       const { tripId } = await createTrip(
-        { name: f.name.trim(), origin: f.origin.trim(), destination: f.destination.trim(), startDate: f.startDate, endDate: f.endDate, currency: f.currency },
+        { name: f.name.trim(), origin: origin.name.trim(), destination: dest.name.trim(), startDate: f.startDate, endDate: f.endDate, currency: f.currency },
         { uid: user.uid, name: you },
+        { originPlace: origin, destinationPlace: dest },
       );
       toast.success("Trip created! Share the invite link with your group.");
       router.push(`/trip/${tripId}?invite=1`);
@@ -87,17 +89,11 @@ function NewTrip() {
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className="label" htmlFor="origin">Origin</label>
-              <div className="relative">
-                <MapPin className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
-                <input id="origin" className="input pl-9" required placeholder="Delhi" value={f.origin} onChange={set("origin")} maxLength={60} />
-              </div>
+              <PlaceInput id="origin" required value={origin} onChange={setOrigin} placeholder="Delhi" />
             </div>
             <div>
               <label className="label" htmlFor="dest">Destination</label>
-              <div className="relative">
-                <Flag className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
-                <input id="dest" className="input pl-9" required placeholder="Udaipur" value={f.destination} onChange={set("destination")} maxLength={60} />
-              </div>
+              <PlaceInput id="dest" required value={dest} onChange={setDest} near={origin.lat !== null ? { lat: origin.lat, lng: origin.lng! } : null} placeholder="Udaipur" icon={<Flag className="size-4" />} />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">

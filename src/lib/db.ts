@@ -25,7 +25,7 @@ import {
 import { generateKeyBetween } from "fractional-indexing";
 import { db } from "./firebase";
 import { splitEqual } from "./engine";
-import type { Activity, Category, Expense, Member, Payment, Stop, TravelMode, Trip } from "./types";
+import type { Activity, Category, Expense, Member, Payment, Stop, StopLeg, TravelMode, Trip } from "./types";
 
 export class ConflictError extends Error {
   constructor(msg = "Someone else changed this while you were editing. Review their version and try again.") {
@@ -83,6 +83,12 @@ export async function logActivity(tripId: string, text: string, kind: Activity["
 /* Trips                                                               */
 /* ------------------------------------------------------------------ */
 
+export interface PlaceCoords {
+  lat: number | null;
+  lng: number | null;
+  label: string | null;
+}
+
 export interface NewTripInput {
   name: string;
   origin: string;
@@ -92,7 +98,7 @@ export interface NewTripInput {
   currency: string;
 }
 
-export async function createTrip(input: NewTripInput, actor: Actor, opts?: { demo?: boolean }) {
+export async function createTrip(input: NewTripInput, actor: Actor, opts?: { demo?: boolean; originPlace?: PlaceCoords; destinationPlace?: PlaceCoords }) {
   const d = db();
   const tRef = doc(collection(d, "trips"));
   const memberId = newId(d, tRef.id, "members");
@@ -131,7 +137,7 @@ export async function createTrip(input: NewTripInput, actor: Actor, opts?: { dem
     tx.set(doc(sub(d, tRef.id, "members"), memberId), me);
     const k1 = generateKeyBetween(null, null);
     const k2 = generateKeyBetween(k1, null);
-    const stop = (name: string, order: string, mode: TravelMode | null): Omit<Stop, "id"> => ({
+    const stop = (name: string, order: string, mode: TravelMode | null, place?: PlaceCoords): Omit<Stop, "id"> => ({
       name,
       order,
       modeFromPrev: mode,
@@ -139,12 +145,16 @@ export async function createTrip(input: NewTripInput, actor: Actor, opts?: { dem
       departure: null,
       stayNote: null,
       notes: "",
+      lat: place?.lat ?? null,
+      lng: place?.lng ?? null,
+      placeLabel: place?.label ?? null,
+      leg: null,
       updatedAt: now,
       updatedBy: actor.name,
     });
     if (!opts?.demo) {
-      tx.set(doc(sub(d, tRef.id, "stops")), stop(input.origin, k1, null));
-      tx.set(doc(sub(d, tRef.id, "stops")), stop(input.destination, k2, "car"));
+      tx.set(doc(sub(d, tRef.id, "stops")), stop(input.origin, k1, null, opts?.originPlace));
+      tx.set(doc(sub(d, tRef.id, "stops")), stop(input.destination, k2, "car", opts?.destinationPlace));
     }
     const a = activity(d, tRef.id, `created the trip “${input.name}”`, "trip", actor.name);
     tx.set(a.ref, a.data);
@@ -296,7 +306,7 @@ export async function addStop(
   tripId: string,
   prevOrder: string | null,
   nextOrder: string | null,
-  data: { name: string; modeFromPrev: TravelMode | null; arrival?: string | null; departure?: string | null; notes?: string; stayNote?: string | null },
+  data: { name: string; modeFromPrev: TravelMode | null; arrival?: string | null; departure?: string | null; notes?: string; stayNote?: string | null; lat?: number | null; lng?: number | null; placeLabel?: string | null },
   actor: Actor,
 ) {
   const d = db();
@@ -316,6 +326,10 @@ export async function addStop(
     departure: data.departure ?? null,
     stayNote: data.stayNote ?? null,
     notes: data.notes ?? "",
+    lat: data.lat ?? null,
+    lng: data.lng ?? null,
+    placeLabel: data.placeLabel ?? null,
+    leg: null,
     updatedAt: Date.now(),
     updatedBy: actor.name,
   } satisfies Omit<Stop, "id">);
@@ -335,6 +349,19 @@ export async function updateStop(tripId: string, stopId: string, patch: Partial<
     b.set(a.ref, a.data);
   }
   await b.commit();
+}
+
+/**
+ * Cache a computed leg on its destination stop. Deliberately quiet: no activity entry and no
+ * "edited by" change, since it's derived data. Two devices computing the same leg write identical values.
+ */
+export async function cacheStopLeg(tripId: string, stopId: string, leg: StopLeg) {
+  await updateDoc(doc(sub(db(), tripId, "stops"), stopId), { leg }).catch(() => {});
+}
+
+/** Quietly attach coordinates found by geocoding a typed stop name. */
+export async function cacheStopPlace(tripId: string, stopId: string, place: { lat: number; lng: number; placeLabel: string | null }) {
+  await updateDoc(doc(sub(db(), tripId, "stops"), stopId), place).catch(() => {});
 }
 
 export async function moveStop(tripId: string, stop: Stop, prevOrder: string | null, nextOrder: string | null, actor: Actor) {
@@ -464,17 +491,20 @@ export async function createDemoTrip(actor: Actor) {
   const neha = mk("Neha", day(4));
 
   let prev: string | null = null;
-  const stops: [string, TravelMode | null, string | null, string | null, string][] = [
-    ["Delhi", null, null, `${day(1)}T06:00`, "Meet at New Delhi station, Gate 1"],
-    ["Jaipur", "train", `${day(1)}T10:30`, `${day(3)}T09:00`, "Hawa Mahal, Amber Fort, dinner at Chokhi Dhani"],
-    ["Ajmer", "car", `${day(3)}T11:30`, `${day(3)}T17:00`, "Added on Day 3 · Ajmer Sharif Dargah"],
-    ["Pushkar", "car", `${day(3)}T18:00`, `${day(5)}T08:00`, "Neha joins here · camel safari, Brahma temple"],
-    ["Udaipur", "bus", `${day(5)}T14:00`, `${day(6)}T20:00`, "City Palace, Lake Pichola boat ride"],
+  const stops: [string, TravelMode | null, string | null, string | null, string, number, number][] = [
+    ["Delhi", null, null, `${day(1)}T06:00`, "Meet at New Delhi station, Gate 1", 28.6139, 77.209],
+    ["Jaipur", "train", `${day(1)}T10:30`, `${day(3)}T09:00`, "Hawa Mahal, Amber Fort, dinner at Chokhi Dhani", 26.9124, 75.7873],
+    ["Ajmer", "car", `${day(3)}T11:30`, `${day(3)}T17:00`, "Added on Day 3. Ajmer Sharif Dargah", 26.4499, 74.6399],
+    ["Pushkar", "car", `${day(3)}T18:00`, `${day(5)}T08:00`, "Neha joins here. Camel safari, Brahma temple", 26.4877, 74.5578],
+    ["Udaipur", "bus", `${day(5)}T14:00`, `${day(6)}T20:00`, "City Palace, Lake Pichola boat ride", 24.5854, 73.7125],
   ];
-  for (const [name, mode, arrival, departure, notes] of stops) {
+  for (const [name, mode, arrival, departure, notes, lat, lng] of stops) {
     const order: string = generateKeyBetween(prev, null);
     prev = order;
-    b.set(doc(sub(d, tripId, "stops")), { name, order, modeFromPrev: mode, arrival, departure, stayNote: null, notes, updatedAt: Date.now(), updatedBy: actor.name } satisfies Omit<Stop, "id">);
+    b.set(doc(sub(d, tripId, "stops")), {
+      name, order, modeFromPrev: mode, arrival, departure, stayNote: null, notes,
+      lat, lng, placeLabel: "Rajasthan, India", leg: null, updatedAt: Date.now(), updatedBy: actor.name,
+    } satisfies Omit<Stop, "id">);
   }
 
   const now = Date.now();

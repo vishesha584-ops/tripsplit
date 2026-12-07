@@ -64,8 +64,20 @@ export interface Stop {
   departure: string | null;
   stayNote: string | null; // free-text duration of stay if times unknown
   notes: string;
+  lat?: number | null; // set when the place was picked from search or geocoded
+  lng?: number | null;
+  placeLabel?: string | null; // e.g. "Rajasthan, India"
+  leg?: StopLeg | null; // cached route of the leg arriving at this stop (shared by all devices)
   updatedAt: number;
   updatedBy: string;
+}
+
+export interface StopLeg {
+  key: string;
+  km: number;
+  minutes: number;
+  poly: string | null;
+  source: "road" | "estimate";
 }
 
 export interface Expense {
