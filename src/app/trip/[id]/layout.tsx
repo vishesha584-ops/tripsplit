@@ -116,7 +116,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             </div>
             <AccountButton />
             <InstallButton />
-            <button onClick={openShare} className="btn-soft btn-sm">
+            <button onClick={openShare} className="btn-soft btn-sm" aria-label="Invite people">
               <Share2 className="size-4" /> <span className="hidden sm:inline">Invite</span>
             </button>
           </div>

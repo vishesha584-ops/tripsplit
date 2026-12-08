@@ -8,6 +8,40 @@ Built for **GDG IIT Patna × Hack2Skill: TripSplit**.
 - **Source:** https://github.com/vishesha584-ops/tripsplit
 - **Try it:** open the site and tap **Open the Rajasthan demo**. It pre-fills the sample scenario from the problem statement. Open the invite link in a second browser (or on your phone), claim "Neha", and watch changes sync live.
 
+## Chosen vertical
+**TripSplit: collaborative group trip planning and fair expense splitting.** The persona is a group of friends on a multi-stop trip, where people join late or leave early, pay for different things and want to settle up with as few payments as possible.
+
+## Approach and logic
+TripSplit acts as the group's **trip assistant**: it reads the trip's context (the route, each person's dates, who paid for what, the date and time now, the group's interests) and makes decisions from it, while every number involving money comes from deterministic code.
+
+| Context it reads | Decision it makes |
+|---|---|
+| Each person's *charged from* day and last day | Who is included by default in each expense (late joiners aren't charged for days before they arrived) |
+| Who paid what, and every split | Each person's net balance, and the **provably fewest payments** to settle everyone |
+| The route, stop times and the clock | *Up next* with a countdown, where you are now, the day-by-day schedule and where you sleep each night |
+| Stop order, distance and travel mode | Real road time and distance per leg, total time on the move |
+| The group's interests, the stop and the time spent there | AI suggestions for places on the way and things to do in each town |
+| Who has voted, what you owe | What Home shows you: polls waiting for your vote, payments you need to make |
+
+Two rules guided the design: **AI suggests, code decides** (AI output never touches money), and **every change is live for everyone without overwriting anyone** (see [How simultaneous editing stays safe](#how-simultaneous-editing-stays-safe)).
+
+## Assumptions
+- One trip has one **base currency** (INR in the demo). Expenses paid in another currency are converted at a rate that is **locked when the expense is saved**, so later rate changes never move balances.
+- Money is handled in the smallest unit (paise). When a split can't be exact, the payer absorbs the leftover paise.
+- A person's trip days are whole calendar days (`charged from` to `last day`, inclusive). Joining with the link sets *charged from* to the day you join; admins can change it.
+- Dates and times are entered and shown in the traveller's local time; the demo trip is set relative to today so it always looks "in progress".
+- Settlement only needs to be paid once at the end, so it is computed on net balances. Groups of up to 16 people get the exact minimum; larger groups get a greedy plan with at most n−1 payments.
+- Anyone with the invite link or code can join the trip; there is no account or password needed (anonymous sign-in). Admins can remove people and lock the trip.
+- Maps, road times, place search and exchange rates come from free public services. If any of them is down, the app falls back (straight-line estimates, plain text places, a typed rate) instead of failing.
+- AI is optional. Without an AI key every feature except suggestions still works.
+
+## How it meets the evaluation criteria
+- **Code quality:** TypeScript throughout; money, itinerary and settlement logic are pure functions in `src/lib/` with no UI or database code, so they're easy to test and reuse. One data layer (`src/lib/db.ts`) does all writes.
+- **Security:** Firestore security rules enforce membership, roles, per-person poll votes, version checks on expenses and locking of closed trips on the server. AI keys stay server-side; the AI routes verify the Firebase ID token, validate input and output with Zod, cap input sizes and rate-limit each user (12 requests per 10 minutes). Baseline security headers (`nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) are set in `next.config.ts`.
+- **Efficiency:** field-level writes, one document per item, and live listeners instead of polling. Road routes and AI answers are computed once and cached in Firestore for the whole group. External calls are debounced with timeouts. The service worker caches the app shell.
+- **Testing:** 25 unit tests (splits, rounding, late joiners, circular debts, minimal settlement, the problem statement's scenario, currency conversion, itinerary) and 11 integration tests where two real users hit the Firebase emulator at the same time, including the security rules.
+- **Accessibility:** semantic HTML with labelled controls, `aria-current` on navigation, dialogs that take and return focus and close with Escape, keyboard drag-and-drop with up/down buttons as an alternative, visible focus rings, `prefers-reduced-motion` respected, and text colours checked against WCAG AA contrast with axe-core.
+
 ## Features
 
 ### Core (problem statement §4)

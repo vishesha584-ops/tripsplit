@@ -73,7 +73,7 @@ export default function BalancesPage() {
             <p className="text-sm text-ink-2">The fewest payments that clear every balance.</p>
           </div>
           {members.length > 1 && (
-            <button onClick={share} className="btn btn-sm shrink-0 bg-[#1f8f4e] text-white hover:bg-[#187a42]">
+            <button onClick={share} className="btn btn-sm shrink-0 bg-[#1a7f45] text-white hover:bg-[#156b3a]">
               <WhatsAppIcon /> Share
             </button>
           )}

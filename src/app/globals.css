@@ -28,15 +28,15 @@
   --color-marigold-400: #fbb02a;
   --color-marigold-500: #f59e0b;
   --color-marigold-600: #ea7a17;
-  --color-marigold-700: #b45309;
+  --color-marigold-700: #a34a06;
 
   --color-surface: #f5f6fa;
   --color-ink: #1d1b4f;
   --color-ink-2: #55536e;
-  --color-ink-3: #8d8ba3;
+  --color-ink-3: #6b6984;
   --color-line: #e7e6f0;
 
-  --color-pos: #0f8a3c;
+  --color-pos: #0d8237;
   --color-neg: #d43c3d;
 
   /* categorical data-viz slots (fixed order, never cycled) */

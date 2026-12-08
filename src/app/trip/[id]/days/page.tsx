@@ -67,7 +67,7 @@ export default function DaysPage() {
                   <div className="flex items-start gap-4">
                     {/* Day number: the calendar page */}
                     <span className={clsx("flex w-12 shrink-0 flex-col items-center rounded-xl py-1.5", isToday ? "bg-marigold-500 text-ink" : past ? "bg-surface text-ink-3" : "bg-ink text-white")}>
-                      <span className="text-[10px] font-semibold leading-none opacity-80">Day</span>
+                      <span className="text-[10px] font-semibold leading-none">Day</span>
                       <span className="font-display text-2xl font-bold leading-tight tnum">{d.dayNo}</span>
                     </span>
                     <span className="min-w-0 flex-1">

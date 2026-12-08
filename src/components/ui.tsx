@@ -16,7 +16,7 @@ import {
   UtensilsCrossed,
   X,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { Category, Member, TravelMode } from "@/lib/types";
 import { useAuth } from "./auth";
 
@@ -122,6 +122,16 @@ export function ErrorState({ title = "Something went wrong", body, action }: { t
 
 /** Bottom sheet on mobile, centered dialog on desktop. */
 export function Sheet({ open, onClose, title, children, footer, wide }: { open: boolean; onClose: () => void; title: string; children: React.ReactNode; footer?: React.ReactNode; wide?: boolean }) {
+  const panel = useRef<HTMLDivElement>(null);
+  const titleId = useId();
+  // Move focus into the sheet when it opens and give it back to the opener when it closes.
+  useEffect(() => {
+    if (!open) return;
+    const opener = document.activeElement as HTMLElement | null;
+    // Fields with autoFocus inside the sheet have already taken focus; keep it there.
+    if (!panel.current?.contains(opener)) panel.current?.focus({ preventScroll: true });
+    return () => opener?.focus?.({ preventScroll: true });
+  }, [open]);
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -135,12 +145,12 @@ export function Sheet({ open, onClose, title, children, footer, wide }: { open: 
   }, [open, onClose]);
   if (!open) return null;
   return (
-    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-label={title}>
+    <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center" role="dialog" aria-modal="true" aria-labelledby={titleId}>
       <div className="absolute inset-0 bg-ink/40 backdrop-blur-[2px] animate-in" onClick={onClose} />
-      <div className={clsx("relative flex max-h-[92dvh] w-full min-w-0 max-w-full flex-col rounded-t-3xl bg-white shadow-pop animate-sheet sm:rounded-3xl sm:animate-in", wide ? "sm:max-w-2xl" : "sm:max-w-lg")}>
+      <div ref={panel} tabIndex={-1} className={clsx("relative flex max-h-[92dvh] outline-none w-full min-w-0 max-w-full flex-col rounded-t-3xl bg-white shadow-pop animate-sheet sm:rounded-3xl sm:animate-in", wide ? "sm:max-w-2xl" : "sm:max-w-lg")}>
         <div className="mx-auto mt-2 h-1.5 w-10 rounded-full bg-line sm:hidden" />
         <div className="flex items-center justify-between px-5 pt-3 pb-2 sm:pt-5">
-          <h2 className="text-lg font-bold">{title}</h2>
+          <h2 id={titleId} className="text-lg font-bold">{title}</h2>
           <button onClick={onClose} className="btn-ghost btn-sm -mr-2 !px-2" aria-label="Close">
             <X className="size-5" />
           </button>
@@ -160,6 +170,7 @@ export function Segmented<T extends string>({ value, onChange, options }: { valu
           type="button"
           key={o.value}
           onClick={() => onChange(o.value)}
+          aria-pressed={value === o.value}
           className={clsx(
             "flex-1 h-9 rounded-lg text-[13px] font-semibold transition",
             value === o.value ? "bg-white text-brand-700 shadow-sm" : "text-ink-2 hover:text-ink",
