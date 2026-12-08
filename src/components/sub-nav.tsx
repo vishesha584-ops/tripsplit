@@ -18,7 +18,10 @@ export function SubNav({ items }: { items: { href: string; label: string }[] }) 
             key={it.href}
             href={base + it.href}
             aria-current={on ? "page" : undefined}
-            className={clsx("rounded-full px-4 py-1.5 text-sm font-semibold transition", on ? "bg-ink text-white" : "text-ink-2 hover:text-ink")}
+            className={clsx(
+              "rounded-full px-4 py-1.5 text-sm font-semibold transition",
+              on ? "bg-ink text-white" : "text-ink-2 hover:text-ink",
+            )}
           >
             {it.label}
           </Link>

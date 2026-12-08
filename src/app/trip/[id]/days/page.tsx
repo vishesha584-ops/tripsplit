@@ -3,17 +3,21 @@ import clsx from "clsx";
 import { BedDouble, CalendarX, ChevronRight, MapPin } from "lucide-react";
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { DaySheet, clock, dayHeadline } from "@/components/day-sheet";
+import { DaySheet } from "@/components/day-sheet";
+import { formatClock } from "@/lib/format";
 import { PLAN_NAV, SubNav } from "@/components/sub-nav";
 import { useTrip } from "@/components/trip-context";
 import { EmptyState, MODE_META, formatDay } from "@/components/ui";
 import { todayISO } from "@/lib/db";
-import { buildItinerary } from "@/lib/itinerary";
+import { buildItinerary, dayHeadline } from "@/lib/itinerary";
 import { formatMoney } from "@/lib/money";
 
 export default function DaysPage() {
   const { trip, stops, members, expenses, plans, tripId } = useTrip();
-  const { days, undated } = useMemo(() => buildItinerary(trip!.startDate, trip!.endDate, stops, members, expenses), [trip, stops, members, expenses]);
+  const { days, undated } = useMemo(
+    () => buildItinerary(trip!.startDate, trip!.endDate, stops, members, expenses),
+    [trip, stops, members, expenses],
+  );
   const today = todayISO();
   const todayRef = useRef<HTMLLIElement>(null);
   const [openDate, setOpenDate] = useState<string | null>(null);
@@ -31,7 +35,9 @@ export default function DaysPage() {
       <SubNav items={PLAN_NAV} />
       <div className="mb-5">
         <h2 className="font-display text-2xl font-bold">Day by day</h2>
-        <p className="mt-0.5 text-sm text-ink-2">Tap a day to see its full schedule, add plans and get ideas. Everyone sees changes live.</p>
+        <p className="mt-0.5 text-sm text-ink-2">
+          Tap a day to see its full schedule, add plans and get ideas. Everyone sees changes live.
+        </p>
       </div>
 
       {noDates ? (
@@ -40,7 +46,11 @@ export default function DaysPage() {
             icon={<CalendarX className="size-8" />}
             title="Add times to your stops"
             body="Set when you arrive and leave each stop, and each day fills in here."
-            action={<Link href={`/trip/${tripId}/route`} className="btn-primary">Go to route</Link>}
+            action={
+              <Link href={`/trip/${tripId}/route`} className="btn-primary">
+                Go to route
+              </Link>
+            }
           />
         </div>
       ) : (
@@ -52,7 +62,12 @@ export default function DaysPage() {
             const travel = d.events.find((e) => e.kind === "travel");
             // A peek at the day: timed items first, travel and plans together.
             const peek = [
-              ...d.events.filter((e) => e.kind === "leave" || e.kind === "arrive").map((e) => ({ t: e.time, text: e.kind === "leave" ? `Leave ${e.stop.name}` : `Arrive in ${e.stop.name}` })),
+              ...d.events
+                .filter((e) => e.kind === "leave" || e.kind === "arrive")
+                .map((e) => ({
+                  t: e.time,
+                  text: e.kind === "leave" ? `Leave ${e.stop.name}` : `Arrive in ${e.stop.name}`,
+                })),
               ...dayPlans.map((p) => ({ t: p.time, text: p.title })),
             ].sort((a, b) => (a.t ?? "99").localeCompare(b.t ?? "99"));
             return (
@@ -66,16 +81,23 @@ export default function DaysPage() {
                 >
                   <div className="flex items-start gap-4">
                     {/* Day number: the calendar page */}
-                    <span className={clsx("flex w-12 shrink-0 flex-col items-center rounded-xl py-1.5", isToday ? "bg-marigold-500 text-ink" : past ? "bg-surface text-ink-3" : "bg-ink text-white")}>
-                      <span className="text-[10px] font-semibold leading-none">Day</span>
-                      <span className="font-display text-2xl font-bold leading-tight tnum">{d.dayNo}</span>
+                    <span
+                      className={clsx(
+                        "flex w-12 shrink-0 flex-col items-center rounded-xl py-1.5",
+                        isToday ? "bg-marigold-500 text-ink" : past ? "bg-surface text-ink-3" : "bg-ink text-white",
+                      )}
+                    >
+                      <span className="text-[10px] leading-none font-semibold">Day</span>
+                      <span className="font-display text-2xl leading-tight font-bold tnum">{d.dayNo}</span>
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="flex items-center gap-2 text-xs font-semibold text-ink-3">
                         {formatDay(d.date, { weekday: "short", day: "numeric", month: "short" })}
-                        {isToday && <span className="chip h-5 bg-marigold-100 px-2 text-[10px] text-marigold-700">Today</span>}
+                        {isToday && (
+                          <span className="chip h-5 bg-marigold-100 px-2 text-[10px] text-marigold-700">Today</span>
+                        )}
                       </span>
-                      <span className="font-display block text-lg font-bold leading-snug">{dayHeadline(d)}</span>
+                      <span className="block font-display text-lg leading-snug font-bold">{dayHeadline(d)}</span>
                       {travel && travel.kind === "travel" && (
                         <span className="mt-0.5 flex items-center gap-1.5 text-xs text-ink-2">
                           {(() => {
@@ -94,11 +116,15 @@ export default function DaysPage() {
                     <ul className="mt-3 space-y-1 pl-16">
                       {peek.slice(0, 3).map((x, i) => (
                         <li key={i} className="flex items-center gap-2 text-[13px]">
-                          <span className="w-14 shrink-0 text-xs font-semibold text-ink-3 tnum">{x.t ? clock(x.t) : ""}</span>
+                          <span className="w-14 shrink-0 text-xs font-semibold text-ink-3 tnum">
+                            {x.t ? formatClock(x.t) : ""}
+                          </span>
                           <span className="truncate font-medium text-ink">{x.text}</span>
                         </li>
                       ))}
-                      {peek.length > 3 && <li className="text-xs font-semibold text-brand-600">+{peek.length - 3} more</li>}
+                      {peek.length > 3 && (
+                        <li className="text-xs font-semibold text-brand-600">+{peek.length - 3} more</li>
+                      )}
                     </ul>
                   )}
 
@@ -110,7 +136,9 @@ export default function DaysPage() {
                     ) : (
                       <span className="text-brand-600">Nothing planned yet</span>
                     )}
-                    {d.spend > 0 && <span className="font-semibold text-ink tnum">{formatMoney(d.spend, cur)} spent</span>}
+                    {d.spend > 0 && (
+                      <span className="font-semibold text-ink tnum">{formatMoney(d.spend, cur)} spent</span>
+                    )}
                     {d.overnight && (
                       <span className="flex items-center gap-1">
                         <BedDouble className="size-3.5 text-ink-3" /> {d.overnight.name}
@@ -129,7 +157,9 @@ export default function DaysPage() {
           <MapPin className="mt-0.5 size-4 shrink-0 text-ink-3" />
           <span>
             Not on a day yet: {undated.map((s) => s.name).join(", ")}.{" "}
-            <Link href={`/trip/${tripId}/route`} className="font-semibold text-brand-600">Add times</Link>
+            <Link href={`/trip/${tripId}/route`} className="font-semibold text-brand-600">
+              Add times
+            </Link>
           </span>
         </p>
       )}

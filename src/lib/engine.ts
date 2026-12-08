@@ -84,9 +84,7 @@ export function validateExact(total: number, shares: Record<string, number>): st
   const sum = vals.reduce((s, v) => s + v, 0);
   if (sum !== total) {
     const diff = total - sum;
-    return diff > 0
-      ? `${(diff / 100).toFixed(2)} still unassigned`
-      : `${(-diff / 100).toFixed(2)} over the total`;
+    return diff > 0 ? `${(diff / 100).toFixed(2)} still unassigned` : `${(-diff / 100).toFixed(2)} over the total`;
   }
   if (!vals.some((v) => v > 0)) return "Assign the amount to at least one person";
   return null;
@@ -143,8 +141,7 @@ export interface Transfer {
 function greedySettle(entries: [string, number][]): Transfer[] {
   const cred = entries.filter(([, v]) => v > 0).map(([id, v]) => ({ id, v }));
   const debt = entries.filter(([, v]) => v < 0).map(([id, v]) => ({ id, v: -v }));
-  const byAmt = (a: { id: string; v: number }, b: { id: string; v: number }) =>
-    b.v - a.v || (a.id < b.id ? -1 : 1);
+  const byAmt = (a: { id: string; v: number }, b: { id: string; v: number }) => b.v - a.v || (a.id < b.id ? -1 : 1);
   const out: Transfer[] = [];
   while (cred.length && debt.length) {
     cred.sort(byAmt);
@@ -244,8 +241,8 @@ export function sumBy<T>(rows: T[], key: (r: T) => string, val: (r: T) => number
 /** List of YYYY-MM-DD dates from start to end inclusive. */
 export function dateRange(start: string, end: string): string[] {
   const out: string[] = [];
-  const d = new Date(start + "T00:00:00Z");
-  const e = new Date(end + "T00:00:00Z");
+  const d = new Date(`${start}T00:00:00Z`);
+  const e = new Date(`${end}T00:00:00Z`);
   if (isNaN(d.getTime()) || isNaN(e.getTime())) return out;
   for (let i = 0; d <= e && i < 400; i++) {
     out.push(d.toISOString().slice(0, 10));

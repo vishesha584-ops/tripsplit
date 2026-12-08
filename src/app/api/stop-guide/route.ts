@@ -1,7 +1,17 @@
 // POST /api/stop-guide - AI travel suggestions for one stop (places, food, tips).
 // Auth, rate limit and provider choice (Gemini free tier, or Claude) live in lib/server/ai.ts.
 // Suggestions only: never used for money.
-import { AIError, aiConfigured, askAI, checkRateLimit, clip, errorResponse, providerName, verifyUser } from "@/lib/server/ai";
+import {
+  AIError,
+  aiConfigured,
+  askAI,
+  checkRateLimit,
+  clampCount,
+  clip,
+  errorResponse,
+  providerName,
+  verifyUser,
+} from "@/lib/server/ai";
 import { interestLabel, isInterest } from "@/lib/explore";
 import { StopGuideSchema, type StopGuideRequest } from "@/lib/stop-guide";
 
@@ -13,7 +23,8 @@ Don't quote exact prices or opening hours, since they change; give ranges or say
 Write for someone reading on a phone: short sentences, no marketing language.`;
 
 export async function POST(req: Request) {
-  if (!aiConfigured()) return Response.json({ error: "AI suggestions aren't set up on this server yet." }, { status: 503 });
+  if (!aiConfigured())
+    return Response.json({ error: "AI suggestions aren't set up on this server yet." }, { status: 503 });
   try {
     // 1) Only signed-in TripSplit users, rate-limited.
     checkRateLimit(await verifyUser(req));
@@ -24,10 +35,13 @@ export async function POST(req: Request) {
     const place = clip(body.place, 80);
     if (!place) throw new AIError("Which place?", 400);
     const region = clip(body.region, 120);
-    const interests = (Array.isArray(body.interests) ? body.interests : []).filter(isInterest).slice(0, 6).map(interestLabel);
+    const interests = (Array.isArray(body.interests) ? body.interests : [])
+      .filter(isInterest)
+      .slice(0, 6)
+      .map(interestLabel);
     const lines = [
       `Stop: ${place}${region ? ` (${region})` : ""}`,
-      `Trip: ${clip(body.tripName, 80) ?? "group trip"}, ${Math.min(Math.max(Number(body.groupSize) || 1, 1), 50)} people`,
+      `Trip: ${clip(body.tripName, 80) ?? "group trip"}, ${clampCount(body.groupSize)} people`,
       clip(body.prev, 80) && `Coming from: ${clip(body.prev, 80)}`,
       clip(body.next, 80) && `Going next to: ${clip(body.next, 80)}`,
       clip(body.arrival, 20) && `Arriving: ${clip(body.arrival, 20)}`,

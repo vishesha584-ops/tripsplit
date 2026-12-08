@@ -1,7 +1,7 @@
 // The server-side guard around the AI routes: who may call them, how often, and how errors reach the client.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { z } from "zod";
-import { AIError, askAI, checkRateLimit, clip, errorResponse, verifyUser } from "./ai";
+import { AIError, askAI, checkRateLimit, clampCount, clip, errorResponse, verifyUser } from "./ai";
 
 // A fake Gemini SDK: each test decides what generateContent does.
 const generateContent = vi.fn();
@@ -20,7 +20,8 @@ vi.mock("@google/genai", () => {
 });
 const { ApiError } = await import("@google/genai");
 
-const req = (headers: Record<string, string> = {}) => new Request("http://localhost/api/x", { method: "POST", headers });
+const req = (headers: Record<string, string> = {}) =>
+  new Request("http://localhost/api/x", { method: "POST", headers });
 
 describe("verifyUser", () => {
   it("rejects a request with no token", async () => {
@@ -60,6 +61,18 @@ describe("clip", () => {
     expect(clip("   ", 80)).toBeNull();
     expect(clip(42, 80)).toBeNull();
     expect(clip(undefined, 80)).toBeNull();
+  });
+});
+
+describe("clampCount", () => {
+  it("turns any input into a whole number from 1 to 50", () => {
+    expect(clampCount(4)).toBe(4);
+    expect(clampCount("7")).toBe(7);
+    expect(clampCount(2.6)).toBe(3);
+    expect(clampCount(0)).toBe(1);
+    expect(clampCount(-3)).toBe(1);
+    expect(clampCount(10_000)).toBe(50);
+    expect(clampCount("lots")).toBe(1);
   });
 });
 

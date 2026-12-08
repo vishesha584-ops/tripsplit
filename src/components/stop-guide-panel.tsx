@@ -3,13 +3,11 @@ import clsx from "clsx";
 import { Check, ChevronDown, Clock, Lightbulb, MapPin, Plus, RefreshCw, Sparkles, UtensilsCrossed } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { cacheStopGuide, updateStop } from "@/lib/db";
-import { groupInterests } from "@/lib/explore";
-import { auth } from "@/lib/firebase";
-import { guideKey, type StopGuide, type StopGuideContent } from "@/lib/stop-guide";
-import type { Member, Stop, Trip } from "@/lib/types";
+import { updateStop } from "@/lib/db";
+import { AI_UNAVAILABLE, requestStopGuide } from "@/lib/ai-client";
+import { guideKey } from "@/lib/stop-guide";
+import type { Stop } from "@/lib/types";
 import { useAuth } from "./auth";
-import { stayDuration } from "./stop-sheet";
 import { useTrip } from "./trip-context";
 import { Skeleton } from "./ui";
 
@@ -17,33 +15,6 @@ import { Skeleton } from "./ui";
  * AI suggestions for one stop: places, food, tips. Generated once on request and cached on the
  * stop, so the whole group reads the same guide without paying for another call.
  */
-/** Ask the AI for a stop's guide and cache it on the stop for the whole group. */
-export async function requestStopGuide(o: { trip: Trip; members: Member[]; tripId: string; actorName: string; stop: Stop; prev: Stop | null; next: Stop | null }) {
-  const { trip, members, tripId, actorName, stop, prev, next } = o;
-  const token = await auth().currentUser?.getIdToken();
-  const res = await fetch("/api/stop-guide", {
-    method: "POST",
-    headers: { "content-type": "application/json", authorization: `Bearer ${token ?? ""}` },
-    body: JSON.stringify({
-      place: stop.name,
-      region: stop.placeLabel ?? null,
-      tripName: trip.name,
-      prev: prev?.name ?? null,
-      next: next?.name ?? null,
-      arrival: stop.arrival,
-      departure: stop.departure,
-      stay: stayDuration(stop) || null,
-      groupSize: members.length,
-      interests: groupInterests(members).map((i) => i.id),
-    }),
-  });
-  const data = (await res.json().catch(() => ({}))) as { guide?: StopGuideContent; provider?: string; error?: string };
-  if (!res.ok || !data.guide) throw new Error(data.error ?? "AI suggestions are unavailable right now.");
-  const saved: StopGuide = { ...data.guide, key: guideKey(stop), generatedAt: Date.now(), generatedBy: actorName, provider: data.provider ?? "AI" };
-  await cacheStopGuide(tripId, stop.id, saved);
-  return saved;
-}
-
 export function StopGuidePanel({ stop, prev, next }: { stop: Stop; prev: Stop | null; next: Stop | null }) {
   const { trip, members, tripId } = useTrip();
   const { actor } = useAuth();
@@ -60,7 +31,7 @@ export function StopGuidePanel({ stop, prev, next }: { stop: Stop; prev: Stop | 
     try {
       await requestStopGuide({ trip, members, tripId, actorName: actor.name, stop, prev, next });
     } catch (e) {
-      setError((e as Error).message || "AI suggestions are unavailable right now.");
+      setError((e as Error).message || AI_UNAVAILABLE);
     } finally {
       setBusy(false);
     }
@@ -97,7 +68,7 @@ export function StopGuidePanel({ stop, prev, next }: { stop: Stop; prev: Stop | 
       </button>
 
       {open && (
-        <div className="mt-3 space-y-4 animate-in">
+        <div className="mt-3 animate-in space-y-4">
           {busy && !guide && (
             <div className="space-y-2" aria-busy="true" aria-label={`Finding things to do in ${stop.name}`}>
               <p className="text-xs text-ink-3">Finding the best of {stop.name} for your group…</p>
@@ -148,7 +119,11 @@ export function StopGuidePanel({ stop, prev, next }: { stop: Stop; prev: Stop | 
                           <Check className="size-3.5" /> In notes
                         </span>
                       ) : (
-                        <button className="btn-ghost btn-sm !h-7 shrink-0 !px-2 text-[12px]" onClick={() => addToNotes(p.name)} aria-label={`Add ${p.name} to notes`}>
+                        <button
+                          className="btn-ghost btn-sm !h-7 shrink-0 !px-2 text-[12px]"
+                          onClick={() => addToNotes(p.name)}
+                          aria-label={`Add ${p.name} to notes`}
+                        >
                           <Plus className="size-3.5" /> Add
                         </button>
                       )}
@@ -187,10 +162,15 @@ export function StopGuidePanel({ stop, prev, next }: { stop: Stop; prev: Stop | 
 
               <div className="flex items-center justify-between gap-2 text-[11px] text-ink-3">
                 <span>
-                  AI suggestions{guide.provider ? ` by ${guide.provider}` : ""}, asked by {guide.generatedBy}. Check opening hours and prices locally.
+                  AI suggestions{guide.provider ? ` by ${guide.provider}` : ""}, asked by {guide.generatedBy}. Check
+                  opening hours and prices locally.
                 </span>
                 {!stale && (
-                  <button className="flex shrink-0 items-center gap-1 font-semibold text-brand-600" onClick={generate} disabled={busy}>
+                  <button
+                    className="flex shrink-0 items-center gap-1 font-semibold text-brand-600"
+                    onClick={generate}
+                    disabled={busy}
+                  >
                     <RefreshCw className={clsx("size-3", busy && "animate-spin")} /> {busy ? "Refreshing" : "Refresh"}
                   </button>
                 )}

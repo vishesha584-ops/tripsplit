@@ -14,7 +14,14 @@ export async function createDemoTrip(actor: Actor) {
   const start = addDaysISO(todayISO(), -4); // Day 5 of 6 is today
   const day = (n: number) => addDaysISO(start, n - 1);
   const { tripId, memberId: aman } = await createTrip(
-    { name: "Rajasthan Trip", origin: "Delhi", destination: "Udaipur", startDate: day(1), endDate: day(6), currency: "INR" },
+    {
+      name: "Rajasthan Trip",
+      origin: "Delhi",
+      destination: "Udaipur",
+      startDate: day(1),
+      endDate: day(6),
+      currency: "INR",
+    },
     actor,
     { demo: true },
   );
@@ -22,7 +29,16 @@ export async function createDemoTrip(actor: Actor) {
   const b = writeBatch(d);
   const mk = (name: string, joinDate: string, interests: string[]) => {
     const ref = doc(sub(d, tripId, "members"));
-    b.set(ref, { name, uid: null, role: "member", joinedAt: new Date(joinDate + "T10:00:00").getTime(), joinDate, lastDate: null, colorIdx: colorFor(ref.id), interests } satisfies Omit<Member, "id">);
+    b.set(ref, {
+      name,
+      uid: null,
+      role: "member",
+      joinedAt: new Date(`${joinDate}T10:00:00`).getTime(),
+      joinDate,
+      lastDate: null,
+      colorIdx: colorFor(ref.id),
+      interests,
+    } satisfies Omit<Member, "id">);
     return ref.id;
   };
   // Their picks for "Explore along the route", so the demo shows a real group mix.
@@ -33,27 +49,78 @@ export async function createDemoTrip(actor: Actor) {
   let prev: string | null = null;
   const stops: [string, TravelMode | null, string | null, string | null, string, number, number][] = [
     ["Delhi", null, null, `${day(1)}T06:00`, "Meet at New Delhi station, Gate 1", 28.6139, 77.209],
-    ["Jaipur", "train", `${day(1)}T10:30`, `${day(3)}T09:00`, "Hawa Mahal, Amber Fort, dinner at Chokhi Dhani", 26.9124, 75.7873],
+    [
+      "Jaipur",
+      "train",
+      `${day(1)}T10:30`,
+      `${day(3)}T09:00`,
+      "Hawa Mahal, Amber Fort, dinner at Chokhi Dhani",
+      26.9124,
+      75.7873,
+    ],
     ["Ajmer", "car", `${day(3)}T11:30`, `${day(3)}T17:00`, "Added on Day 3. Ajmer Sharif Dargah", 26.4499, 74.6399],
-    ["Pushkar", "car", `${day(3)}T18:00`, `${day(5)}T08:00`, "Neha joins here. Camel safari, Brahma temple", 26.4877, 74.5578],
+    [
+      "Pushkar",
+      "car",
+      `${day(3)}T18:00`,
+      `${day(5)}T08:00`,
+      "Neha joins here. Camel safari, Brahma temple",
+      26.4877,
+      74.5578,
+    ],
     ["Udaipur", "bus", `${day(5)}T14:00`, `${day(6)}T20:00`, "City Palace, Lake Pichola boat ride", 24.5854, 73.7125],
   ];
   for (const [name, mode, arrival, departure, notes, lat, lng] of stops) {
     const order: string = generateKeyBetween(prev, null);
     prev = order;
     b.set(doc(sub(d, tripId, "stops")), {
-      name, order, modeFromPrev: mode, arrival, departure, stayNote: null, notes,
-      lat, lng, placeLabel: "Rajasthan, India", leg: null, updatedAt: Date.now(), updatedBy: actor.name,
+      name,
+      order,
+      modeFromPrev: mode,
+      arrival,
+      departure,
+      stayNote: null,
+      notes,
+      lat,
+      lng,
+      placeLabel: "Rajasthan, India",
+      leg: null,
+      updatedAt: Date.now(),
+      updatedBy: actor.name,
     } satisfies Omit<Stop, "id">);
   }
 
   const now = Date.now();
-  const exp = (title: string, rupees: number, category: Category, date: string, paidBy: string, participants: string[], isFixed = false, exact?: Record<string, number>) => {
+  const exp = (
+    title: string,
+    rupees: number,
+    category: Category,
+    date: string,
+    paidBy: string,
+    participants: string[],
+    isFixed = false,
+    exact?: Record<string, number>,
+  ) => {
     const amount = rupees * 100;
-    const shares = exact ? Object.fromEntries(Object.entries(exact).map(([k, v]) => [k, v * 100])) : splitEqual(amount, participants, paidBy);
+    const shares = exact
+      ? Object.fromEntries(Object.entries(exact).map(([k, v]) => [k, v * 100]))
+      : splitEqual(amount, participants, paidBy);
     b.set(doc(sub(d, tripId, "expenses")), {
-      title, amount, category, date, paidBy, splitType: exact ? "exact" : "equal", participants, shares, weights: null, isFixed,
-      createdBy: actor.uid, createdAt: now, updatedAt: now, updatedBy: actor.name, version: 1,
+      title,
+      amount,
+      category,
+      date,
+      paidBy,
+      splitType: exact ? "exact" : "equal",
+      participants,
+      shares,
+      weights: null,
+      isFixed,
+      createdBy: actor.uid,
+      createdAt: now,
+      updatedAt: now,
+      updatedBy: actor.name,
+      version: 1,
     } satisfies Omit<Expense, "id">);
   };
   const trio = [aman, riya, karan];
@@ -75,7 +142,10 @@ export async function createDemoTrip(actor: Actor) {
     [actor.name, "added stop Ajmer between Jaipur and Pushkar", "route", 4],
     ["Neha", "joined the trip (charged from Day 4)", "member", 3],
   ] as const) {
-    b.set(doc(sub(d, tripId, "activity")), { text: t, kind, by, at: now - ago * 3600_000 } satisfies Omit<Activity, "id">);
+    b.set(doc(sub(d, tripId, "activity")), { text: t, kind, by, at: now - ago * 3600_000 } satisfies Omit<
+      Activity,
+      "id"
+    >);
   }
   // A day-by-day plan; days already behind us are ticked off.
   for (const [n, time, title, done] of [
@@ -94,12 +164,26 @@ export async function createDemoTrip(actor: Actor) {
     [6, "10:00", "City Palace, Udaipur", false],
     [6, "19:00", "Dharohar dance show at Bagore ki Haveli", false],
   ] as const) {
-    b.set(doc(sub(d, tripId, "plans")), { date: day(n), time, title, note: null, stopId: null, done, createdBy: n % 2 ? "Riya" : actor.name || "Aman", createdAt: now - (7 - n) * 3600_000 } satisfies Omit<DayPlan, "id">);
+    b.set(doc(sub(d, tripId, "plans")), {
+      date: day(n),
+      time,
+      title,
+      note: null,
+      stopId: null,
+      done,
+      createdBy: n % 2 ? "Riya" : actor.name || "Aman",
+      createdAt: now - (7 - n) * 3600_000,
+    } satisfies Omit<DayPlan, "id">);
   }
   // Rename creator for the story while keeping their real account linked.
   b.update(doc(sub(d, tripId, "members"), aman), { name: actor.name || "Aman" });
   await b.commit();
   // An open group decision, so the demo shows live polls.
-  await createPoll(tripId, "Dinner tonight in Udaipur?", ["Lakeside at Ambrai Ghat", "Street food near Hathi Pol", "Rooftop at the hotel"], actor).catch(() => {});
+  await createPoll(
+    tripId,
+    "Dinner tonight in Udaipur?",
+    ["Lakeside at Ambrai Ghat", "Street food near Hathi Pol", "Rooftop at the hotel"],
+    actor,
+  ).catch(() => {});
   return tripId;
 }

@@ -48,7 +48,8 @@ export default function ExpensesPage() {
         <div>
           <h2 className="font-display text-2xl font-bold">Expenses</h2>
           <p className="text-sm text-ink-2">
-            {filtered.length} {filtered.length === 1 ? "expense" : "expenses"}, <span className="font-semibold text-ink tnum">{formatMoney(total, cur)}</span> in total
+            {filtered.length} {filtered.length === 1 ? "expense" : "expenses"},{" "}
+            <span className="font-semibold text-ink tnum">{formatMoney(total, cur)}</span> in total
           </p>
         </div>
         {trip!.status === "closed" && (
@@ -60,12 +61,28 @@ export default function ExpensesPage() {
 
       <div className="sticky top-16 z-20 -mx-3 mb-3 space-y-2 bg-surface/90 px-3 py-2 backdrop-blur md:top-[6.5rem]">
         <div className="relative">
-          <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-ink-3" />
-          <input className="input h-10 pl-9" placeholder="Search expenses" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search expenses" />
+          <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-ink-3" />
+          <input
+            className="input h-10 pl-9"
+            placeholder="Search expenses"
+            value={q}
+            onChange={(e) => setQ(e.target.value)}
+            aria-label="Search expenses"
+          />
         </div>
-        <div className="flex gap-1.5 overflow-x-auto pb-0.5 [scrollbar-width:none]">
-          <FilterChip on={cat === "all" && !mine} onClick={() => { setCat("all"); setMine(false); }}>All</FilterChip>
-          <FilterChip on={mine} onClick={() => setMine((m) => !m)}>Involving me</FilterChip>
+        <div className="flex [scrollbar-width:none] gap-1.5 overflow-x-auto pb-0.5">
+          <FilterChip
+            on={cat === "all" && !mine}
+            onClick={() => {
+              setCat("all");
+              setMine(false);
+            }}
+          >
+            All
+          </FilterChip>
+          <FilterChip on={mine} onClick={() => setMine((m) => !m)}>
+            Involving me
+          </FilterChip>
           {CATEGORIES.map((c) => {
             const C = CATEGORY_META[c];
             return (
@@ -83,7 +100,13 @@ export default function ExpensesPage() {
             icon={<Receipt className="size-8" />}
             title="Nothing spent yet"
             body="Add the hotel, tickets or first chai. Pre-booked costs can be entered before the trip starts."
-            action={trip!.status === "open" && <button className="btn-primary" onClick={() => openExpense()}>Add the first expense</button>}
+            action={
+              trip!.status === "open" && (
+                <button className="btn-primary" onClick={() => openExpense()}>
+                  Add the first expense
+                </button>
+              )
+            }
           />
         </div>
       ) : filtered.length === 0 ? (
@@ -97,7 +120,9 @@ export default function ExpensesPage() {
                 <div className="mb-1.5 flex items-baseline justify-between px-1">
                   <h3 className="text-sm font-bold">
                     {dn >= 1 && g.date <= trip!.endDate ? `Day ${dn}` : dn < 1 ? "Before the trip" : "After the trip"}
-                    <span className="ml-2 font-medium text-ink-3">{formatDay(g.date, { weekday: "short", day: "numeric", month: "short" })}</span>
+                    <span className="ml-2 font-medium text-ink-3">
+                      {formatDay(g.date, { weekday: "short", day: "numeric", month: "short" })}
+                    </span>
                   </h3>
                   <span className="text-sm font-semibold text-ink-2 tnum">{formatMoney(g.total, cur)}</span>
                 </div>
@@ -107,24 +132,42 @@ export default function ExpensesPage() {
                     const payer = memberById[e.paidBy];
                     const people = e.participants.map((p) => memberById[p]).filter(Boolean);
                     const override = people.some((m) => !isActiveOn(m, e.date));
-                    const myShare = me ? e.shares[me.id] ?? 0 : 0;
+                    const myShare = me ? (e.shares[me.id] ?? 0) : 0;
                     return (
                       <li key={e.id} className={clsx(i > 0 && "border-t border-line")}>
-                        <button onClick={() => openExpense(e)} className="flex w-full items-center gap-3 p-3 text-left transition hover:bg-surface/60">
-                          <span className="flex size-11 shrink-0 items-center justify-center rounded-xl" style={{ background: C.bg }}>
+                        <button
+                          onClick={() => openExpense(e)}
+                          className="flex w-full items-center gap-3 p-3 text-left transition hover:bg-surface/60"
+                        >
+                          <span
+                            className="flex size-11 shrink-0 items-center justify-center rounded-xl"
+                            style={{ background: C.bg }}
+                          >
                             <C.Icon className="size-5" style={{ color: C.color }} />
                           </span>
                           <span className="min-w-0 flex-1">
                             <span className="flex items-center gap-1.5">
                               <span className="truncate font-semibold">{e.title}</span>
-                              {e.isFixed && <span className="chip h-5 shrink-0 bg-brand-50 px-1.5 text-[10px] text-brand-700">Pre-booked</span>}
+                              {e.isFixed && (
+                                <span className="chip h-5 shrink-0 bg-brand-50 px-1.5 text-[10px] text-brand-700">
+                                  Pre-booked
+                                </span>
+                              )}
                             </span>
                             <span className="mt-0.5 flex items-center gap-2 text-xs text-ink-2">
                               <span className="truncate">
-                                {payer?.id === me?.id ? "You" : payer?.name ?? "Someone"} paid, split {e.splitType === "equal" ? "equally" : e.splitType === "exact" ? "by amount" : "by shares"}
+                                {payer?.id === me?.id ? "You" : (payer?.name ?? "Someone")} paid, split{" "}
+                                {e.splitType === "equal"
+                                  ? "equally"
+                                  : e.splitType === "exact"
+                                    ? "by amount"
+                                    : "by shares"}
                               </span>
                               {override && (
-                                <span className="inline-flex shrink-0 items-center gap-0.5 text-amber-700" title="Includes someone outside their trip dates (added by admin)">
+                                <span
+                                  className="inline-flex shrink-0 items-center gap-0.5 text-amber-700"
+                                  title="Includes someone outside their trip dates (added by admin)"
+                                >
                                   <ShieldCheck className="size-3.5" /> admin
                                 </span>
                               )}
@@ -136,7 +179,10 @@ export default function ExpensesPage() {
                           <span className="shrink-0 text-right">
                             <span className="block font-bold tnum">{formatMoney(e.amount, cur)}</span>
                             {e.fx && (
-                              <span className="block text-[11px] font-semibold text-brand-700 tnum" title={`1 ${e.fx.currency} = ${e.fx.rateMicro / 1e6} ${cur}, locked`}>
+                              <span
+                                className="block text-[11px] font-semibold text-brand-700 tnum"
+                                title={`1 ${e.fx.currency} = ${e.fx.rateMicro / 1e6} ${cur}, locked`}
+                              >
                                 paid {formatMoney(e.fx.amount, e.fx.currency)}
                               </span>
                             )}
@@ -162,7 +208,14 @@ export default function ExpensesPage() {
 
 function FilterChip({ on, onClick, children }: { on: boolean; onClick: () => void; children: React.ReactNode }) {
   return (
-    <button onClick={onClick} className={clsx("chip h-8 shrink-0 px-3 transition", on ? "bg-ink text-white" : "bg-white text-ink-2 ring-1 ring-line hover:text-ink")} aria-pressed={on}>
+    <button
+      onClick={onClick}
+      className={clsx(
+        "chip h-8 shrink-0 px-3 transition",
+        on ? "bg-ink text-white" : "bg-white text-ink-2 ring-1 ring-line hover:text-ink",
+      )}
+      aria-pressed={on}
+    >
       {children}
     </button>
   );

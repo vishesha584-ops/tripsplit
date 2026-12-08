@@ -15,7 +15,7 @@ export default function BalancesPage() {
   const [asOfIdx, setAsOfIdx] = useState<number | null>(null);
   const asOf = asOfIdx === null ? undefined : days[asOfIdx];
   const cur = trip!.currency;
-  const myNet = me ? ledger[me.id]?.net ?? 0 : 0;
+  const myNet = me ? (ledger[me.id]?.net ?? 0) : 0;
   const myPays = me ? transfers.filter((t) => t.from === me.id) : [];
   const myGets = me ? transfers.filter((t) => t.to === me.id) : [];
   const total = expenses.reduce((s, e) => s + e.amount, 0);
@@ -38,8 +38,15 @@ export default function BalancesPage() {
 
       {/* Where I stand: the one number people open this screen for */}
       <section className="mb-6">
-        <p className="text-sm font-semibold text-ink-2">{myNet > 0 ? "You get back" : myNet < 0 ? "You owe" : "Your balance"}</p>
-        <p className={clsx("font-display text-[44px] font-bold leading-tight tnum", myNet > 0 ? "text-pos" : myNet < 0 ? "text-neg" : "text-ink")}>
+        <p className="text-sm font-semibold text-ink-2">
+          {myNet > 0 ? "You get back" : myNet < 0 ? "You owe" : "Your balance"}
+        </p>
+        <p
+          className={clsx(
+            "font-display text-[44px] leading-tight font-bold tnum",
+            myNet > 0 ? "text-pos" : myNet < 0 ? "text-neg" : "text-ink",
+          )}
+        >
           {myNet === 0 ? "All square" : formatMoney(Math.abs(myNet), cur)}
         </p>
         {myPays.map((t) => {
@@ -51,7 +58,12 @@ export default function BalancesPage() {
                 Pay <b>{to?.name}</b> <span className="font-bold tnum">{formatMoney(t.amount, cur)}</span>
               </p>
               {to?.upiId && cur === "INR" ? (
-                <a className="btn-primary btn-sm" href={upiLink(to.upiId, to.name, t.amount, `${trip!.name} settlement`)}>Pay via UPI</a>
+                <a
+                  className="btn-primary btn-sm"
+                  href={upiLink(to.upiId, to.name, t.amount, `${trip!.name} settlement`)}
+                >
+                  Pay via UPI
+                </a>
               ) : (
                 <span className="text-xs text-ink-3">No UPI ID yet</span>
               )}
@@ -84,7 +96,9 @@ export default function BalancesPage() {
       <section className="rounded-2xl bg-white p-4 ring-1 ring-line sm:p-5">
         <div className="flex items-baseline justify-between gap-3">
           <h2 className="font-display text-xl font-bold">Balances</h2>
-          <span className="text-xs font-semibold text-ink-3">{asOf ? `End of day ${asOfIdx! + 1}, ${formatDay(asOf)}` : "Right now"}</span>
+          <span className="text-xs font-semibold text-ink-3">
+            {asOf ? `End of day ${asOfIdx! + 1}, ${formatDay(asOf)}` : "Right now"}
+          </span>
         </div>
         {days.length > 1 && (
           <div className="mt-3">

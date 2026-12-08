@@ -5,24 +5,10 @@ import type { StopGuide } from "./stop-guide";
 
 export type Role = "admin" | "member";
 
-export const TRAVEL_MODES = [
-  "car",
-  "bus",
-  "train",
-  "flight",
-  "bike",
-  "walk",
-] as const;
+export const TRAVEL_MODES = ["car", "bus", "train", "flight", "bike", "walk"] as const;
 export type TravelMode = (typeof TRAVEL_MODES)[number];
 
-export const CATEGORIES = [
-  "stay",
-  "food",
-  "transport",
-  "activities",
-  "shopping",
-  "other",
-] as const;
+export const CATEGORIES = ["stay", "food", "transport", "activities", "shopping", "other"] as const;
 export type Category = (typeof CATEGORIES)[number];
 
 export type SplitType = "equal" | "exact" | "shares";

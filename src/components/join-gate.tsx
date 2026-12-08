@@ -21,7 +21,7 @@ export function JoinGate() {
 
   const go = async () => {
     if (!user) return;
-    const display = claim === "new" ? val.trim() : members.find((m) => m.id === claim)?.name ?? val;
+    const display = claim === "new" ? val.trim() : (members.find((m) => m.id === claim)?.name ?? val);
     if (!display) return toast.error("Enter your name");
     setBusy(true);
     try {
@@ -35,12 +35,12 @@ export function JoinGate() {
   };
 
   return (
-    <main className="mx-auto w-full max-w-md px-4 py-8">
+    <main id="main" tabIndex={-1} className="mx-auto w-full max-w-md px-4 py-8 outline-none">
       <Logo />
-      <div className="card mt-6 overflow-hidden">
+      <div className="mt-6 overflow-hidden card">
         <div className="bg-ink p-6 text-white">
           <p className="text-sm font-medium text-white/65">You’re invited to</p>
-          <h1 className="font-display mt-1 text-3xl font-bold">{trip.name}</h1>
+          <h1 className="mt-1 font-display text-3xl font-bold">{trip.name}</h1>
           <p className="mt-3 flex items-center gap-1.5 text-sm text-white/80">
             <MapPin className="size-4" /> {trip.origin} → {trip.destination}
           </p>
@@ -52,7 +52,11 @@ export function JoinGate() {
           </div>
         </div>
         <div className="space-y-4 p-5">
-          {trip.status === "closed" && <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">This trip is closed. You can join to view the settlement.</p>}
+          {trip.status === "closed" && (
+            <p className="rounded-xl bg-amber-50 p-3 text-sm text-amber-800">
+              This trip is closed. You can join to view the settlement.
+            </p>
+          )}
           {guests.length > 0 && (
             <div>
               <p className="label">Are you one of these people?</p>
@@ -61,7 +65,10 @@ export function JoinGate() {
                   <button
                     key={g.id}
                     onClick={() => setClaim(g.id)}
-                    className={clsx("flex w-full items-center gap-3 rounded-xl border p-3 text-left transition", claim === g.id ? "border-brand-500 bg-brand-50" : "border-line hover:bg-surface")}
+                    className={clsx(
+                      "flex w-full items-center gap-3 rounded-xl border p-3 text-left transition",
+                      claim === g.id ? "border-brand-500 bg-brand-50" : "border-line hover:bg-surface",
+                    )}
                   >
                     <Avatar member={g} size={32} />
                     <span className="flex-1 font-semibold">{g.name}</span>
@@ -70,7 +77,10 @@ export function JoinGate() {
                 ))}
                 <button
                   onClick={() => setClaim("new")}
-                  className={clsx("flex w-full items-center gap-3 rounded-xl border p-3 text-left transition", claim === "new" ? "border-brand-500 bg-brand-50" : "border-line hover:bg-surface")}
+                  className={clsx(
+                    "flex w-full items-center gap-3 rounded-xl border p-3 text-left transition",
+                    claim === "new" ? "border-brand-500 bg-brand-50" : "border-line hover:bg-surface",
+                  )}
                 >
                   <span className="flex size-8 items-center justify-center rounded-full bg-brand-100 text-brand-700">
                     <UserPlus className="size-4" />
@@ -83,15 +93,32 @@ export function JoinGate() {
           )}
           {claim === "new" && (
             <div>
-              <label className="label" htmlFor="jn">Your name</label>
-              <input id="jn" className="input" value={val} onChange={(e) => setVal(e.target.value)} placeholder="e.g. Neha" maxLength={40} />
-              <p className="mt-2 text-xs text-ink-3">Your join time is recorded. You won’t be charged for expenses from before you joined.</p>
+              <label className="label" htmlFor="jn">
+                Your name
+              </label>
+              <input
+                id="jn"
+                className="input"
+                value={val}
+                onChange={(e) => setVal(e.target.value)}
+                placeholder="e.g. Neha"
+                maxLength={40}
+              />
+              <p className="mt-2 text-xs text-ink-3">
+                Your join time is recorded. You won’t be charged for expenses from before you joined.
+              </p>
             </div>
           )}
-          <button className="btn-primary h-12 w-full text-[15px]" disabled={busy || !claim || (claim === "new" && !val.trim())} onClick={go}>
+          <button
+            className="btn-primary h-12 w-full text-[15px]"
+            disabled={busy || !claim || (claim === "new" && !val.trim())}
+            onClick={go}
+          >
             {busy && <Spinner />} Join trip
           </button>
-          <Link href="/" className="btn-ghost w-full">Not now</Link>
+          <Link href="/" className="btn-ghost w-full">
+            Not now
+          </Link>
         </div>
       </div>
     </main>

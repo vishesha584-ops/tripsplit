@@ -28,14 +28,28 @@ function StopForm({ state, onClose }: { state: Exclude<StopSheetState, { kind: "
       const s = state.stop;
       return {
         place: { name: s.name, lat: s.lat ?? null, lng: s.lng ?? null, label: s.placeLabel ?? null } as PlaceValue,
-        mode: (s.modeFromPrev ?? "car") as TravelMode, arrival: s.arrival ?? "", departure: s.departure ?? "", stayNote: s.stayNote ?? "", notes: s.notes ?? "",
+        mode: (s.modeFromPrev ?? "car") as TravelMode,
+        arrival: s.arrival ?? "",
+        departure: s.departure ?? "",
+        stayNote: s.stayNote ?? "",
+        notes: s.notes ?? "",
       };
     }
-    return { place: { name: "", lat: null, lng: null, label: null } as PlaceValue, mode: (state.next?.modeFromPrev ?? "car") as TravelMode, arrival: "", departure: "", stayNote: "", notes: "" };
+    return {
+      place: { name: "", lat: null, lng: null, label: null } as PlaceValue,
+      mode: (state.next?.modeFromPrev ?? "car") as TravelMode,
+      arrival: "",
+      departure: "",
+      stayNote: "",
+      notes: "",
+    };
   });
   // Bias suggestions towards the neighbouring stop so "Ajmer" finds the one in Rajasthan.
-  const neighbour = state.kind === "edit" ? null : state.prev ?? state.next;
-  const near = neighbour && typeof neighbour.lat === "number" && typeof neighbour.lng === "number" ? { lat: neighbour.lat, lng: neighbour.lng } : null;
+  const neighbour = state.kind === "edit" ? null : (state.prev ?? state.next);
+  const near =
+    neighbour && typeof neighbour.lat === "number" && typeof neighbour.lng === "number"
+      ? { lat: neighbour.lat, lng: neighbour.lng }
+      : null;
   const [busy, setBusy] = useState(false);
 
   const showMode = state.kind === "edit" ? !state.isFirst : state.prev !== null;
@@ -80,9 +94,23 @@ function StopForm({ state, onClose }: { state: Exclude<StopSheetState, { kind: "
     <Sheet open onClose={onClose} title={title}>
       <form onSubmit={submit} className="space-y-4 pb-2">
         <div>
-          <label className="label" htmlFor="st-name">Place</label>
-          <PlaceInput id="st-name" autoFocus required value={f.place} near={near} onChange={(place) => setF({ ...f, place })} placeholder="Search a town or place, e.g. Ajmer" />
-          <p className="mt-1 text-xs text-ink-3">{f.place.lat !== null ? `Pinned${f.place.label ? ` in ${f.place.label}` : ""}.` : "Pick a suggestion to pin it on the map."}</p>
+          <label className="label" htmlFor="st-name">
+            Place
+          </label>
+          <PlaceInput
+            id="st-name"
+            autoFocus
+            required
+            value={f.place}
+            near={near}
+            onChange={(place) => setF({ ...f, place })}
+            placeholder="Search a town or place, e.g. Ajmer"
+          />
+          <p className="mt-1 text-xs text-ink-3">
+            {f.place.lat !== null
+              ? `Pinned${f.place.label ? ` in ${f.place.label}` : ""}.`
+              : "Pick a suggestion to pin it on the map."}
+          </p>
         </div>
         {showMode && (
           <div>
@@ -97,7 +125,10 @@ function StopForm({ state, onClose }: { state: Exclude<StopSheetState, { kind: "
                     key={m}
                     onClick={() => setF({ ...f, mode: m })}
                     aria-pressed={on}
-                    className={clsx("flex flex-col items-center gap-1 rounded-xl border py-2.5 text-[11px] font-semibold transition", on ? "border-transparent text-white" : "border-line text-ink-2 hover:bg-surface")}
+                    className={clsx(
+                      "flex flex-col items-center gap-1 rounded-xl border py-2.5 text-[11px] font-semibold transition",
+                      on ? "border-transparent text-white" : "border-line text-ink-2 hover:bg-surface",
+                    )}
                     style={on ? { background: M.color } : undefined}
                   >
                     <M.Icon className="size-5" />
@@ -110,21 +141,55 @@ function StopForm({ state, onClose }: { state: Exclude<StopSheetState, { kind: "
         )}
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="label" htmlFor="st-arr">Arrive</label>
-            <input id="st-arr" type="datetime-local" className="input text-sm" value={f.arrival} onChange={(e) => setF({ ...f, arrival: e.target.value })} />
+            <label className="label" htmlFor="st-arr">
+              Arrive
+            </label>
+            <input
+              id="st-arr"
+              type="datetime-local"
+              className="input text-sm"
+              value={f.arrival}
+              onChange={(e) => setF({ ...f, arrival: e.target.value })}
+            />
           </div>
           <div>
-            <label className="label" htmlFor="st-dep">Leave</label>
-            <input id="st-dep" type="datetime-local" className="input text-sm" value={f.departure} onChange={(e) => setF({ ...f, departure: e.target.value })} />
+            <label className="label" htmlFor="st-dep">
+              Leave
+            </label>
+            <input
+              id="st-dep"
+              type="datetime-local"
+              className="input text-sm"
+              value={f.departure}
+              onChange={(e) => setF({ ...f, departure: e.target.value })}
+            />
           </div>
         </div>
         <div>
-          <label className="label" htmlFor="st-stay">Length of stay</label>
-          <input id="st-stay" className="input" value={f.stayNote} onChange={(e) => setF({ ...f, stayNote: e.target.value })} placeholder="Worked out from the times, or type it, e.g. 2 nights" maxLength={40} />
+          <label className="label" htmlFor="st-stay">
+            Length of stay
+          </label>
+          <input
+            id="st-stay"
+            className="input"
+            value={f.stayNote}
+            onChange={(e) => setF({ ...f, stayNote: e.target.value })}
+            placeholder="Worked out from the times, or type it, e.g. 2 nights"
+            maxLength={40}
+          />
         </div>
         <div>
-          <label className="label" htmlFor="st-notes">Notes</label>
-          <textarea id="st-notes" className="input h-auto min-h-[80px] py-2.5" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} placeholder="Hotel address, things to see, meeting point…" maxLength={500} />
+          <label className="label" htmlFor="st-notes">
+            Notes
+          </label>
+          <textarea
+            id="st-notes"
+            className="input h-auto min-h-[80px] py-2.5"
+            value={f.notes}
+            onChange={(e) => setF({ ...f, notes: e.target.value })}
+            placeholder="Hotel address, things to see, meeting point…"
+            maxLength={500}
+          />
         </div>
         <button className="btn-primary h-12 w-full" disabled={busy || !f.place.name.trim()}>
           {busy && <Spinner />} {state.kind === "edit" ? "Save stop" : "Add stop"}
@@ -132,18 +197,4 @@ function StopForm({ state, onClose }: { state: Exclude<StopSheetState, { kind: "
       </form>
     </Sheet>
   );
-}
-
-export function stayDuration(s: Pick<Stop, "arrival" | "departure" | "stayNote">) {
-  if (s.arrival && s.departure) {
-    const ms = new Date(s.departure).getTime() - new Date(s.arrival).getTime();
-    if (ms > 0) {
-      const h = Math.round(ms / 3600000);
-      const d = Math.floor(h / 24);
-      const rh = h % 24;
-      if (d === 0) return `${h}h stay`;
-      return `${d}d${rh ? ` ${rh}h` : ""} stay`;
-    }
-  }
-  return s.stayNote || "";
 }

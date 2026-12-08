@@ -76,10 +76,12 @@ export function PlaceInput({
 
   return (
     <div className="relative">
-      <span className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-ink-3">{icon ?? <MapPin className="size-4" />}</span>
+      <span className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-ink-3">
+        {icon ?? <MapPin className="size-4" />}
+      </span>
       <input
         id={id}
-        className="input pl-9 pr-9"
+        className="input pr-9 pl-9"
         role="combobox"
         aria-expanded={open && results.length > 0}
         aria-controls={listId}
@@ -110,15 +112,23 @@ export function PlaceInput({
           } else if (e.key === "Escape") setOpen(false);
         }}
       />
-      <span className="absolute right-3 top-1/2 -translate-y-1/2">
+      <span className="absolute top-1/2 right-3 -translate-y-1/2">
         {loading ? (
           <Spinner className="size-4 text-ink-3" />
         ) : value.lat !== null ? (
-          <span className="block size-2.5 rounded-full bg-pos" title="Pinned on the map" aria-label="Pinned on the map" />
+          <span
+            className="block size-2.5 rounded-full bg-pos"
+            title="Pinned on the map"
+            aria-label="Pinned on the map"
+          />
         ) : null}
       </span>
       {open && results.length > 0 && (
-        <ul id={listId} role="listbox" className="absolute inset-x-0 top-12 z-40 overflow-hidden rounded-xl border border-line bg-white shadow-pop">
+        <ul
+          id={listId}
+          role="listbox"
+          className="absolute inset-x-0 top-12 z-40 overflow-hidden rounded-xl border border-line bg-white shadow-pop"
+        >
           {results.map((r, i) => (
             <li key={`${r.name}-${r.lat}-${r.lng}`} role="option" aria-selected={i === active}>
               <button

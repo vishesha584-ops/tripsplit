@@ -19,7 +19,7 @@ export function ActivityFeed() {
         ) : (
           <ul className="space-y-2.5">
             {activity.slice(0, all ? 60 : 8).map((a) => (
-              <li key={a.id} className="flex gap-2 text-sm animate-in">
+              <li key={a.id} className="flex animate-in gap-2 text-sm">
                 <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-brand-400" />
                 <span className="min-w-0">
                   <b>{a.by}</b> <span className="text-ink-2">{a.text}</span>

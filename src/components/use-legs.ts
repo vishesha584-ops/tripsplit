@@ -25,9 +25,13 @@ export function useLegs(tripId: string, stops: Stop[], enabled = true) {
         const tryKey = `${s.id}:${s.name}`;
         if (cancelled || typeof s.lat === "number" || geoTried.current.has(tryKey)) continue;
         geoTried.current.add(tryKey);
-        const near = stops.slice(0, i).reverse().find((x) => typeof x.lat === "number");
+        const near = stops
+          .slice(0, i)
+          .reverse()
+          .find((x) => typeof x.lat === "number");
         const p = await geocodeOne(s.name, near ? { lat: near.lat!, lng: near.lng! } : null);
-        if (p && !cancelled) await cacheStopPlace(tripId, s.id, { lat: p.lat, lng: p.lng, placeLabel: p.label || null });
+        if (p && !cancelled)
+          await cacheStopPlace(tripId, s.id, { lat: p.lat, lng: p.lng, placeLabel: p.label || null });
         await new Promise((r) => setTimeout(r, 400));
       }
     })();
@@ -36,7 +40,13 @@ export function useLegs(tripId: string, stops: Stop[], enabled = true) {
     for (let i = 1; i < stops.length; i++) {
       const a = stops[i - 1];
       const b = stops[i];
-      if (typeof a.lat !== "number" || typeof b.lat !== "number" || typeof a.lng !== "number" || typeof b.lng !== "number") continue;
+      if (
+        typeof a.lat !== "number" ||
+        typeof b.lat !== "number" ||
+        typeof a.lng !== "number" ||
+        typeof b.lng !== "number"
+      )
+        continue;
       const mode = b.modeFromPrev ?? "car";
       const key = legKey({ lat: a.lat, lng: a.lng }, { lat: b.lat, lng: b.lng }, mode);
       if (b.leg?.key === key || inflight.current.has(key)) continue;

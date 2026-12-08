@@ -33,26 +33,42 @@ export function ShareSheet({ open, onClose }: { open: boolean; onClose: () => vo
           </div>
           <div className="text-center sm:text-left">
             <p className="text-sm text-ink-2">Join code</p>
-            <button onClick={() => copy("code")} className="mt-1 font-mono text-3xl font-bold tracking-[0.25em] text-brand-700">
+            <button
+              onClick={() => copy("code")}
+              className="mt-1 font-mono text-3xl font-bold tracking-[0.25em] text-brand-700"
+            >
               {trip.joinCode}
             </button>
             <p className="mt-1 text-xs text-ink-3">Scan, tap the link, or enter the code on the home page.</p>
           </div>
         </div>
         <div className="flex gap-2">
-          <input readOnly value={link} className="input font-mono text-[13px]" onFocus={(e) => e.target.select()} aria-label="Invite link" />
+          <input
+            readOnly
+            value={link}
+            className="input font-mono text-[13px]"
+            onFocus={(e) => e.target.select()}
+            aria-label="Invite link"
+          />
           <button className="btn-outline shrink-0" onClick={() => copy("link")}>
             {copied === "link" ? <Check className="size-4 text-green-600" /> : <Copy className="size-4" />}
             {copied === "link" ? "Copied" : "Copy"}
           </button>
         </div>
         <div className="grid grid-cols-2 gap-2">
-          <a className="btn h-11 bg-[#25D366] text-white hover:brightness-95" href={`https://wa.me/?text=${encodeURIComponent(text)}`} target="_blank" rel="noreferrer">
+          <a
+            className="btn h-11 bg-[#25D366] text-white hover:brightness-95"
+            href={`https://wa.me/?text=${encodeURIComponent(text)}`}
+            target="_blank"
+            rel="noreferrer"
+          >
             WhatsApp
           </a>
           <button
             className="btn-primary"
-            onClick={() => (navigator.share ? navigator.share({ title: trip.name, text, url: link }).catch(() => {}) : copy("link"))}
+            onClick={() =>
+              navigator.share ? navigator.share({ title: trip.name, text, url: link }).catch(() => {}) : copy("link")
+            }
           >
             <Share2 className="size-4" /> Share…
           </button>

@@ -1,10 +1,11 @@
 // The AI route handlers, with the sign-in check and the model call replaced by fakes.
 // What's under test is our own logic: input validation and capping, and filtering the AI's answer.
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import type * as AIModule from "@/lib/server/ai";
 
 const askAI = vi.fn();
 vi.mock("@/lib/server/ai", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("@/lib/server/ai")>()),
+  ...(await importOriginal<typeof AIModule>()),
   verifyUser: vi.fn(async () => `user-${Math.random()}`), // a fresh uid per call keeps the rate limit out of the way
   askAI: (...args: unknown[]) => askAI(...args),
 }));
@@ -13,15 +14,28 @@ const { POST: explore } = await import("./explore/route");
 const { POST: stopGuide } = await import("./stop-guide/route");
 
 const post = (body: unknown) =>
-  new Request("http://localhost/api/x", { method: "POST", body: JSON.stringify(body), headers: { authorization: "Bearer t" } });
+  new Request("http://localhost/api/x", {
+    method: "POST",
+    body: JSON.stringify(body),
+    headers: { authorization: "Bearer t" },
+  });
 
 const route = {
   tripName: "Rajasthan Trip",
   groupSize: 4,
   startDate: "2026-12-04",
   endDate: "2026-12-09",
-  stops: ["Delhi", "Jaipur", "Udaipur"].map((name) => ({ name, area: "India", arrival: null, departure: null, mode: "car" })),
-  interests: [{ id: "nature", count: 3 }, { id: "food", count: 1 }],
+  stops: ["Delhi", "Jaipur", "Udaipur"].map((name) => ({
+    name,
+    area: "India",
+    arrival: null,
+    departure: null,
+    mode: "car",
+  })),
+  interests: [
+    { id: "nature", count: 3 },
+    { id: "food", count: 1 },
+  ],
 };
 
 const suggestion = (over: Record<string, unknown>) => ({
@@ -94,7 +108,7 @@ describe("POST /api/stop-guide", () => {
   });
 
   it("caps the guide at 5 places, 4 foods and 3 tips", async () => {
-    const many = <T,>(n: number, f: (i: number) => T) => Array.from({ length: n }, (_, i) => f(i));
+    const many = <T>(n: number, f: (i: number) => T) => Array.from({ length: n }, (_, i) => f(i));
     askAI.mockResolvedValue({
       summary: "Lakes",
       places: many(8, (i) => ({ name: `P${i}`, why: "", timeNeeded: "" })),

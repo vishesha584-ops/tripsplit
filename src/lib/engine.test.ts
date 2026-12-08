@@ -128,9 +128,24 @@ describe("balances + settlement", () => {
   it("matches the PS Rajasthan scenario", () => {
     // Hotel 9000 by Aman (A,R,K) ; Dinner 2400 by Riya (A,R,K) ; Scooter 1200 by Karan (A,R,K,N)
     const e = [
-      { amount: 900000, paidBy: "aman", shares: splitEqual(900000, ["aman", "riya", "karan"], "aman"), date: "2026-01-01" },
-      { amount: 240000, paidBy: "riya", shares: splitEqual(240000, ["aman", "riya", "karan"], "riya"), date: "2026-01-02" },
-      { amount: 120000, paidBy: "karan", shares: splitEqual(120000, ["aman", "riya", "karan", "neha"], "karan"), date: "2026-01-04" },
+      {
+        amount: 900000,
+        paidBy: "aman",
+        shares: splitEqual(900000, ["aman", "riya", "karan"], "aman"),
+        date: "2026-01-01",
+      },
+      {
+        amount: 240000,
+        paidBy: "riya",
+        shares: splitEqual(240000, ["aman", "riya", "karan"], "riya"),
+        date: "2026-01-02",
+      },
+      {
+        amount: 120000,
+        paidBy: "karan",
+        shares: splitEqual(120000, ["aman", "riya", "karan", "neha"], "karan"),
+        date: "2026-01-04",
+      },
     ];
     const L = computeBalances([{ id: "aman" }, { id: "riya" }, { id: "karan" }, { id: "neha" }], e);
     expect(L.neha.consumed).toBe(30000); // only the scooter

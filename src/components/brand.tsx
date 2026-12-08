@@ -8,8 +8,19 @@ import { useAuth } from "./auth";
 export function Logo({ small }: { small?: boolean }) {
   return (
     <Link href="/" className="inline-flex items-center gap-2 text-ink">
-      <span className={`relative inline-flex items-center justify-center rounded-[10px] bg-ink text-white ${small ? "size-8" : "size-9"}`}>
-        <svg viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <span
+        className={`relative inline-flex items-center justify-center rounded-[10px] bg-ink text-white ${small ? "size-8" : "size-9"}`}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          className="size-5"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth="2.2"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden
+        >
           <circle cx="5" cy="18" r="2.2" />
           <circle cx="19" cy="6" r="2.2" />
           <path d="M7 17c5-1 3-9 10-10" strokeDasharray="2.5 2.8" />
@@ -29,8 +40,10 @@ export function AccountButton() {
   if (!user || (user.isAnonymous && !GOOGLE_SIGNIN)) return null;
   if (!user.isAnonymous)
     return (
-      <span className="hidden sm:inline-flex items-center gap-2 text-sm text-ink-2">
-        {user.photoURL ? <Image src={user.photoURL} alt="" width={28} height={28} unoptimized className="size-7 rounded-full" /> : null}
+      <span className="hidden items-center gap-2 text-sm text-ink-2 sm:inline-flex">
+        {user.photoURL ? (
+          <Image src={user.photoURL} alt="" width={28} height={28} unoptimized className="size-7 rounded-full" />
+        ) : null}
         {name}
       </span>
     );
@@ -43,7 +56,8 @@ export function AccountButton() {
           .catch(() => toast.error("Google sign-in failed. Is the Google provider enabled?"))
       }
     >
-      <LogIn className="size-4" /> <span className="hidden sm:inline">Sign in with Google</span><span className="sm:hidden">Sign in</span>
+      <LogIn className="size-4" /> <span className="hidden sm:inline">Sign in with Google</span>
+      <span className="sm:hidden">Sign in</span>
     </button>
   );
 }

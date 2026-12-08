@@ -6,9 +6,18 @@ export default defineConfig({
   test: {
     coverage: {
       provider: "v8",
-      // The deterministic core: money, splits, settlement, itinerary, geo and the AI guard code.
+      // Unit coverage of the logic: money, splits, settlement, itinerary, analytics and the AI guard
+      // code. Firestore code (lib/data, demo seed, AI client) is covered by the emulator integration tests.
       include: ["src/lib/**/*.ts", "src/app/api/**/*.ts"],
-      exclude: ["**/*.test.ts", "src/lib/db.ts", "src/lib/demo-seed.ts", "src/lib/firebase.ts", "src/lib/types.ts"],
+      exclude: [
+        "**/*.test.ts",
+        "src/lib/db.ts",
+        "src/lib/data/**",
+        "src/lib/demo-seed.ts",
+        "src/lib/ai-client.ts",
+        "src/lib/firebase.ts",
+        "src/lib/types.ts",
+      ],
       reporter: ["text-summary", "text"],
     },
   },

@@ -24,7 +24,12 @@ const config = {
 const useEmulator = process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR === "1";
 if (useEmulator && !config.projectId) {
   // Local development against the Firebase emulator suite: no real project or keys needed.
-  Object.assign(config, { apiKey: "demo-key", projectId: "demo-tripsplit", appId: "demo-app", authDomain: "demo-tripsplit.firebaseapp.com" });
+  Object.assign(config, {
+    apiKey: "demo-key",
+    projectId: "demo-tripsplit",
+    appId: "demo-app",
+    authDomain: "demo-tripsplit.firebaseapp.com",
+  });
 }
 
 export const firebaseConfigured = Boolean(config.apiKey && config.projectId && config.appId);
@@ -42,7 +47,9 @@ function ensure() {
     try {
       // Offline cache shared across tabs: the app keeps working on patchy trip connectivity.
       _db = initializeFirestore(app, {
-        localCache: useEmulator ? memoryLocalCache() : persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
+        localCache: useEmulator
+          ? memoryLocalCache()
+          : persistentLocalCache({ tabManager: persistentMultipleTabManager() }),
         ignoreUndefinedProperties: true,
       });
     } catch {

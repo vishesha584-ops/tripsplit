@@ -38,14 +38,19 @@ Two rules guided the design: **AI suggests, code decides** (AI output never touc
 - AI is optional. Without an AI key every feature except suggestions still works.
 
 ## How it meets the evaluation criteria
-- **Code quality:** TypeScript throughout; money, itinerary and settlement logic are pure functions in `src/lib/` with no UI or database code, so they're easy to test and reuse. One data layer (`src/lib/db.ts`) does all writes; the demo trip data is kept separately in `src/lib/demo-seed.ts`. Strict TypeScript and ESLint run on every push in [CI](.github/workflows/ci.yml).
-- **Security:** Firestore security rules enforce membership, roles, per-person poll votes, version checks on expenses and locking of closed trips on the server. AI keys stay server-side; the AI routes verify the Firebase ID token, validate input and output with Zod, cap input sizes and rate-limit each user (12 requests per 10 minutes). Baseline security headers (`nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) are set in `next.config.ts`.
+- **Code quality:** strict TypeScript throughout, organised in layers so each file has one job:
+  - `src/lib/` holds the logic as **pure functions with no UI or database code**: the money engine, the expense form rules, the itinerary, route and analytics maths, formatting. Each has its own unit tests.
+  - `src/lib/data/` is the data layer, split by domain (trips, members, route, expenses, payments, polls, plans) behind one import, `@/lib/db`.
+  - `src/components/` are small React components grouped by feature (`expense/`, `route/`, `day/`, `people/`, `explore/`, `insights/`, `polls-ui/`); pages only wire them together.
+  - **Prettier** formats everything and a **strict ESLint config** (no `any`, no unused code, `===` only, consistent type imports, no stray `console.log`) runs with the type check and `prettier --check` on every push in [CI](.github/workflows/ci.yml).
+- **Security:** Firestore security rules enforce membership, roles, per-person poll votes, version checks on expenses and locking of closed trips on the server. AI keys stay server-side; the AI routes verify the Firebase ID token, validate input and output with Zod, cap and clamp every input and rate-limit each user (12 requests per 10 minutes); internal errors never reach the client. A **Content-Security-Policy** allow-lists exactly the services the app uses, alongside HSTS, `nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy` and `Permissions-Policy` (`next.config.ts`). The CSV export neutralises spreadsheet formulas in expense titles (CSV injection).
 - **Efficiency:** field-level writes, one document per item, and live listeners instead of polling. Road routes and AI answers are computed once and cached in Firestore for the whole group. External calls are debounced with timeouts. The service worker caches the app shell.
-- **Testing:** 56 unit tests and 11 integration tests, run by GitHub Actions on every push (typecheck, lint, unit tests with coverage, integration tests, build).
-  - *Money and planning logic:* splits, rounding, late joiners, circular debts, minimal settlement, the problem statement's scenario, currency conversion, the itinerary and where you are today. The money code has over 95% line coverage (`npm run test:coverage`).
+- **Testing:** 91 unit tests (95% line coverage of the logic) and 11 integration tests, run by GitHub Actions on every push (typecheck, lint, format check, unit tests with coverage, integration tests, build).
+  - *Money and planning logic:* splits, rounding, late joiners, circular debts, minimal settlement, the problem statement's scenario, the expense form's rules (all three split types, foreign currency), the itinerary and day schedule, route totals, trip analytics, poll counting and the CSV export (`npm run test:coverage`).
+  - *External services with a fake network:* place search, geocoding, road routes and exchange rates, including every fallback when a service is down.
   - *AI routes:* sign-in required, rate limit, input caps, suggestions for stops that don't exist are dropped, Gemini falls back to the next free model, internal errors never leak to the client.
   - *Integration:* two real users hit the Firebase emulator at the same time: simultaneous edits, version conflicts, poll votes, closed trips and the security rules.
-- **Accessibility:** semantic HTML with labelled controls, `aria-current` on navigation, dialogs that take and return focus and close with Escape, keyboard drag-and-drop with up/down buttons as an alternative, visible focus rings, `prefers-reduced-motion` respected, and text colours checked against WCAG AA contrast with axe-core.
+- **Accessibility:** a *Skip to content* link and landmarks on every page, labelled controls (icon buttons included), `aria-pressed` on toggles, `aria-current` on navigation, live regions for sync status and AI results, dialogs that take and return focus and close with Escape, keyboard drag-and-drop with up/down buttons as an alternative, visible focus rings, `prefers-reduced-motion` respected, and WCAG AA contrast. An axe-core scan of all ten screens reports zero violations.
 
 ## Features
 
@@ -170,10 +175,10 @@ npm run dev                  # terminal 2
 
 ### Tests
 ```bash
-npm test                     # 56 unit tests: money engine, currency, itinerary, AI route guards
+npm test                     # 91 unit tests: money engine, expense form, itinerary, analytics, geo, AI route guards
 npm run test:coverage        # the same, with a coverage report
 npm run test:emulator        # starts the Firestore emulator and runs the 11 two-user integration tests (needs Java)
-npm run typecheck && npm run lint
+npm run typecheck && npm run lint && npm run format:check
 ```
 
 ### Deploy (Vercel)
@@ -192,20 +197,26 @@ Import the repo in Vercel, add the `NEXT_PUBLIC_FIREBASE_*` variables (and `GEMI
 
 ## Project structure
 ```
-src/lib/engine.ts        deterministic split / balance / settlement engine (+ engine.test.ts)
-src/lib/money.ts         integer paise, formatting, locked-rate currency conversion (+ tests)
-src/lib/itinerary.ts     day-by-day plan derived from stops, people and expenses (+ tests)
-src/lib/db.ts            all Firestore writes: transactions, fractional ordering, version checks
-src/lib/demo-seed.ts     the pre-filled Rajasthan demo trip (the problem statement's scenario)
-src/lib/firebase.ts      Firebase init (offline cache, emulator support)
-src/lib/server/ai.ts     server-only AI calls: token check, rate limit, Gemini/Claude with a Zod schema
-src/components/          trip context (live listeners), expense sheet, day sheet, polls, balances, UI kit
-src/app/                 routes: /, /new, /join/[code], /trip/[id]/{route,days,expenses,balances,summary,people}
-src/app/api/             stop-guide and explore (AI) route handlers
-public/sw.js             service worker for the installable app
-firestore.rules          server-side security rules
+src/lib/                   logic as pure, unit-tested functions (no UI, no database)
+  engine.ts                deterministic split / balance / settlement engine
+  money.ts                 integer paise, formatting, locked-rate currency conversion
+  expense-form.ts          the add/edit expense form's rules: conversion, splits, validation
+  itinerary.ts             day-by-day plan, day headline and schedule from stops, people, expenses
+  route.ts, analytics.ts   route totals and stop timing; end-of-trip analysis and CSV export
+  format.ts, polls.ts      date/time formatting; poll counting
+  explore.ts, stop-guide.ts  AI request/response schemas and suggestion helpers
+  geo.ts                   place search, road routes and estimates (free OpenStreetMap services)
+  db.ts + data/            the Firestore data layer, split by domain: transactions, fractional ordering, version checks
+  demo-seed.ts             the pre-filled Rajasthan demo trip (the problem statement's scenario)
+  ai-client.ts             browser side of the AI features (calls our API, caches the answer for the group)
+  server/ai.ts             server-only AI calls: token check, rate limit, Gemini/Claude with a Zod schema
+src/components/            React components, grouped by feature (expense/, route/, day/, people/, explore/, insights/, polls-ui/)
+src/app/                   routes: /, /new, /join/[code], /trip/[id]/{route,days,expenses,balances,summary,people}
+src/app/api/               stop-guide and explore (AI) route handlers
+public/sw.js               service worker for the installable app
+firestore.rules            server-side security rules
 tests/integration.test.ts  multi-user tests against the emulator
-.github/workflows/ci.yml   typecheck, lint, tests and build on every push
+.github/workflows/ci.yml   typecheck, lint, format check, tests and build on every push
 ```
 
 ## License

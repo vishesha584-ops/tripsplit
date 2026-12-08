@@ -69,15 +69,31 @@ export function RouteMap({ stops, className }: { stops: Stop[]; className?: stri
       const meta = MODE_META[mode];
       const leg = b.leg;
       const unrouted = mode === "train" || mode === "flight";
-      const path: [number, number][] =
-        leg?.poly ? decodePolyline(leg.poly) : unrouted ? arcPoints(a, b, mode === "flight" ? 0.25 : 0.12) : [[a.lat, a.lng], [b.lat, b.lng]];
+      const path: [number, number][] = leg?.poly
+        ? decodePolyline(leg.poly)
+        : unrouted
+          ? arcPoints(a, b, mode === "flight" ? 0.25 : 0.12)
+          : [
+              [a.lat, a.lng],
+              [b.lat, b.lng],
+            ];
       // white casing under the coloured line keeps it readable on any tile
       lf.polyline(path, { color: "#ffffff", weight: 8, opacity: 0.9, lineCap: "round" }).addTo(g);
       const line = lf
-        .polyline(path, { color: meta.color, weight: 4.5, opacity: 0.95, dashArray: unrouted || !leg?.poly ? "2 9" : undefined, lineCap: "round" })
+        .polyline(path, {
+          color: meta.color,
+          weight: 4.5,
+          opacity: 0.95,
+          dashArray: unrouted || !leg?.poly ? "2 9" : undefined,
+          lineCap: "round",
+        })
         .addTo(g);
-      const info = leg ? `${leg.source === "estimate" ? "≈ " : ""}${formatDuration(leg.minutes)} · ${leg.km} km` : "Working out the route…";
-      line.bindTooltip(`<b>${escapeHtml(a.name)} → ${escapeHtml(b.name)}</b><br>${meta.label}<br>${info}`, { sticky: true });
+      const info = leg
+        ? `${leg.source === "estimate" ? "≈ " : ""}${formatDuration(leg.minutes)} · ${leg.km} km`
+        : "Working out the route…";
+      line.bindTooltip(`<b>${escapeHtml(a.name)} → ${escapeHtml(b.name)}</b><br>${meta.label}<br>${info}`, {
+        sticky: true,
+      });
     }
 
     pts.forEach((s) => {
@@ -90,7 +106,10 @@ export function RouteMap({ stops, className }: { stops: Stop[]; className?: stri
         html: `<span style="display:flex;width:30px;height:30px;align-items:center;justify-content:center;border-radius:999px;background:${end ? "#f59e0b" : "#ffffff"};color:#1d1b4f;border:3px solid #1d1b4f;font:700 12px/1 var(--font-jakarta),sans-serif;box-shadow:0 2px 6px rgb(29 27 79/.3)">${idx + 1}</span>`,
       });
       lf.marker([s.lat, s.lng], { icon, title: s.name, keyboard: true })
-        .bindTooltip(`<b>${escapeHtml(s.name)}</b>${s.placeLabel ? `<br><span style="color:#55536e">${escapeHtml(s.placeLabel)}</span>` : ""}`, { direction: "top", offset: [0, -14] })
+        .bindTooltip(
+          `<b>${escapeHtml(s.name)}</b>${s.placeLabel ? `<br><span style="color:#55536e">${escapeHtml(s.placeLabel)}</span>` : ""}`,
+          { direction: "top", offset: [0, -14] },
+        )
         .addTo(g);
     });
 
@@ -107,7 +126,11 @@ export function RouteMap({ stops, className }: { stops: Stop[]; className?: stri
   return (
     <div className={`relative isolate overflow-hidden rounded-2xl border border-line bg-[#eef0f4] ${className ?? ""}`}>
       <div ref={el} className="absolute inset-0 z-0" role="region" aria-label="Map of the route" />
-      {failed && <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-ink-2">The map couldn’t load. The route list below still works.</p>}
+      {failed && (
+        <p className="absolute inset-0 flex items-center justify-center p-6 text-center text-sm text-ink-2">
+          The map couldn’t load. The route list below still works.
+        </p>
+      )}
       {ready && pinned === 0 && (
         <p className="absolute inset-x-4 top-4 z-[500] rounded-xl bg-white/95 px-3 py-2 text-center text-sm text-ink-2 shadow-card">
           Pick places from the search suggestions to see them on the map.

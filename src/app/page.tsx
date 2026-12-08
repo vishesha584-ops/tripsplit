@@ -1,6 +1,19 @@
 "use client";
 import { collection, onSnapshot, query, where } from "firebase/firestore";
-import { ArrowRight, Bus, CalendarDays, Car, HandCoins, MapPin, Plus, Route, Sparkles, TrainFront, Users, Wifi } from "lucide-react";
+import {
+  ArrowRight,
+  Bus,
+  CalendarDays,
+  Car,
+  HandCoins,
+  MapPin,
+  Plus,
+  Route,
+  Sparkles,
+  TrainFront,
+  Users,
+  Wifi,
+} from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -31,7 +44,12 @@ function HomeInner() {
     if (!user) return;
     return onSnapshot(
       query(collection(db(), "trips"), where("memberUids", "array-contains", user.uid)),
-      (s) => setTrips(s.docs.map((d) => ({ id: d.id, ...(d.data() as Omit<Trip, "id">) })).sort((a, b) => b.createdAt - a.createdAt)),
+      (s) =>
+        setTrips(
+          s.docs
+            .map((d) => ({ id: d.id, ...(d.data() as Omit<Trip, "id">) }))
+            .sort((a, b) => b.createdAt - a.createdAt),
+        ),
       () => setTrips([]),
     );
   }, [user]);
@@ -79,18 +97,25 @@ function HomeInner() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 pb-20">
+      <main id="main" tabIndex={-1} className="mx-auto max-w-6xl px-4 pb-20 outline-none">
         <section className="mt-8 grid items-center gap-10 lg:mt-14 lg:grid-cols-[1.05fr_1fr]">
           <div className="max-w-xl">
-            <h1 className="font-display text-[2.6rem] font-bold leading-[1.02] sm:text-6xl">Plan the route together. Settle up in the fewest payments.</h1>
+            <h1 className="font-display text-[2.6rem] leading-[1.02] font-bold sm:text-6xl">
+              Plan the route together. Settle up in the fewest payments.
+            </h1>
             <p className="mt-5 max-w-md text-lg leading-relaxed text-ink-2">
-              One shared trip for the whole group: every stop and leg, every bill, and friends who join late or leave early. Each person pays only for the days they were there.
+              One shared trip for the whole group: every stop and leg, every bill, and friends who join late or leave
+              early. Each person pays only for the days they were there.
             </p>
             <div className="mt-8 flex flex-col gap-3 sm:flex-row">
               <Link href="/new" className="btn-primary h-12 px-6 text-[15px]">
                 <Plus className="size-5" /> Create a trip
               </Link>
-              <button onClick={startDemo} disabled={busy === "demo" || !user} className="btn-accent h-12 px-6 text-[15px]">
+              <button
+                onClick={startDemo}
+                disabled={busy === "demo" || !user}
+                className="btn-accent h-12 px-6 text-[15px]"
+              >
                 {busy === "demo" ? <Spinner /> : <Sparkles className="size-5" />} Open the Rajasthan demo
               </button>
             </div>
@@ -132,7 +157,11 @@ function HomeInner() {
             ) : (
               <div className="grid gap-3 sm:grid-cols-2">
                 {trips.map((t) => (
-                  <Link key={t.id} href={`/trip/${t.id}`} className="card group p-4 transition hover:-translate-y-0.5 hover:shadow-pop animate-in">
+                  <Link
+                    key={t.id}
+                    href={`/trip/${t.id}`}
+                    className="group animate-in card p-4 transition hover:-translate-y-0.5 hover:shadow-pop"
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <div className="min-w-0">
                         <h3 className="truncate font-bold">{t.name}</h3>
@@ -140,7 +169,9 @@ function HomeInner() {
                           <MapPin className="size-3.5 shrink-0" /> {t.origin} → {t.destination}
                         </p>
                       </div>
-                      <span className={`chip ${t.status === "closed" ? "bg-ink/5 text-ink-2" : "bg-green-50 text-green-700"}`}>
+                      <span
+                        className={`chip ${t.status === "closed" ? "bg-ink/5 text-ink-2" : "bg-green-50 text-green-700"}`}
+                      >
                         {t.status === "closed" ? "Settled" : "Active"}
                       </span>
                     </div>
@@ -152,7 +183,7 @@ function HomeInner() {
                         <Users className="size-4" /> {t.memberUids.length}
                       </span>
                     </div>
-                    {t.isDemo && <span className="chip mt-3 bg-marigold-50 text-marigold-700">Demo</span>}
+                    {t.isDemo && <span className="mt-3 chip bg-marigold-50 text-marigold-700">Demo</span>}
                   </Link>
                 ))}
               </div>
@@ -165,7 +196,7 @@ function HomeInner() {
               <p className="mt-1 text-sm text-ink-2">Got a code from a friend? Enter it here.</p>
               <div className="mt-4 flex gap-2">
                 <input
-                  className="input font-mono uppercase tracking-[0.3em]"
+                  className="input font-mono tracking-[0.3em] uppercase"
                   placeholder="ABC123"
                   value={code}
                   maxLength={8}
@@ -228,7 +259,7 @@ function HeroTicket() {
   ];
   return (
     <div className="relative mx-auto w-full max-w-md rotate-[-1.5deg] lg:max-w-none">
-      <div className="ticket p-6 text-white sm:p-7 [--tear:64%]">
+      <div className="ticket p-6 text-white [--tear:64%] sm:p-7">
         <div className="flex items-baseline justify-between">
           <p className="font-display text-2xl font-bold">Rajasthan Trip</p>
           <p className="text-sm text-white/60">6 days, 4 friends</p>
@@ -237,7 +268,10 @@ function HeroTicket() {
           {stops.map((s, i) => (
             <li key={s.name} className="relative flex flex-1 flex-col items-center">
               {i > 0 && (
-                <span className="absolute right-1/2 top-[9px] flex h-1.5 w-full items-center justify-center rounded-full bg-marigold-500" aria-hidden>
+                <span
+                  className="absolute top-[9px] right-1/2 flex h-1.5 w-full items-center justify-center rounded-full bg-marigold-500"
+                  aria-hidden
+                >
                   {s.mode && (
                     <span className="flex size-6 items-center justify-center rounded-full bg-ink ring-2 ring-marigold-500">
                       <s.mode className="size-3.5 text-marigold-300" />
@@ -245,21 +279,38 @@ function HeroTicket() {
                   )}
                 </span>
               )}
-              <span className={`relative z-10 rounded-full border-4 border-white bg-ink ${i === 0 || i === stops.length - 1 ? "size-6" : "size-5 mt-0.5"}`} />
+              <span
+                className={`relative z-10 rounded-full border-4 border-white bg-ink ${i === 0 || i === stops.length - 1 ? "size-6" : "mt-0.5 size-5"}`}
+              />
               <span className="mt-2 text-[13px] font-semibold">{s.name}</span>
             </li>
           ))}
         </ol>
         <div className="mt-6 flex gap-6 text-sm">
-          <p><span className="block text-white/55">Spent</span><span className="font-display text-xl font-bold">₹27,580</span></p>
-          <p><span className="block text-white/55">Neha joined</span><span className="font-display text-xl font-bold">Day 4</span></p>
+          <p>
+            <span className="block text-white/55">Spent</span>
+            <span className="font-display text-xl font-bold">₹27,580</span>
+          </p>
+          <p>
+            <span className="block text-white/55">Neha joined</span>
+            <span className="font-display text-xl font-bold">Day 4</span>
+          </p>
         </div>
         <div className="mt-8 border-t-2 border-dashed border-white/20 pt-6">
           <p className="text-sm text-white/55">Settle up, 3 payments</p>
           <ul className="mt-2 space-y-1.5 text-[15px]">
-            <li className="flex justify-between"><span>Karan pays Aman</span><span className="font-semibold tnum">₹3,862</span></li>
-            <li className="flex justify-between"><span>Riya pays Aman</span><span className="font-semibold tnum">₹2,877</span></li>
-            <li className="flex justify-between"><span>Riya pays Neha</span><span className="font-semibold tnum">₹135</span></li>
+            <li className="flex justify-between">
+              <span>Karan pays Aman</span>
+              <span className="font-semibold tnum">₹3,862</span>
+            </li>
+            <li className="flex justify-between">
+              <span>Riya pays Aman</span>
+              <span className="font-semibold tnum">₹2,877</span>
+            </li>
+            <li className="flex justify-between">
+              <span>Riya pays Neha</span>
+              <span className="font-semibold tnum">₹135</span>
+            </li>
           </ul>
         </div>
       </div>

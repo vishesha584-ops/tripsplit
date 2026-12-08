@@ -125,7 +125,13 @@ export function estimateLeg(from: LatLng, to: LatLng, mode: TravelMode): Leg {
       minutes = (km / kmh) * 60;
     }
   }
-  return { key: legKey(from, to, mode), km: Math.round(km), minutes: Math.round(minutes), poly: null, source: "estimate" };
+  return {
+    key: legKey(from, to, mode),
+    km: Math.round(km),
+    minutes: Math.round(minutes),
+    poly: null,
+    source: "estimate",
+  };
 }
 
 interface OsrmResponse {

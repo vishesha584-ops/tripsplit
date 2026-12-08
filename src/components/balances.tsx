@@ -46,15 +46,23 @@ export function BalanceList({ asOfDate }: { asOfDate?: string }) {
               </p>
               {/* diverging bar: owes to the left (red), is owed to the right (green) */}
               <div className="relative mt-1.5 h-1.5 rounded-full bg-surface" aria-hidden>
-                <span className="absolute left-1/2 top-[-2px] h-[10px] w-px bg-line" />
+                <span className="absolute top-[-2px] left-1/2 h-[10px] w-px bg-line" />
                 <span
-                  className={clsx("absolute top-0 h-full rounded-full", l.net >= 0 ? "left-1/2 bg-pos" : "right-1/2 bg-neg")}
+                  className={clsx(
+                    "absolute top-0 h-full rounded-full",
+                    l.net >= 0 ? "left-1/2 bg-pos" : "right-1/2 bg-neg",
+                  )}
                   style={{ width: `${pct}%` }}
                 />
               </div>
             </div>
             <div className="w-28 text-right">
-              <p className={clsx("text-sm font-bold tnum", l.net > 0 ? "text-pos" : l.net < 0 ? "text-neg" : "text-ink-3")}>
+              <p
+                className={clsx(
+                  "text-sm font-bold tnum",
+                  l.net > 0 ? "text-pos" : l.net < 0 ? "text-neg" : "text-ink-3",
+                )}
+              >
                 {l.net === 0 ? "settled" : `${l.net > 0 ? "+" : "−"}${formatMoney(Math.abs(l.net), cur)}`}
               </p>
               <p className="text-[11px] text-ink-3">{l.net > 0 ? "gets back" : l.net < 0 ? "owes" : ""}</p>
@@ -85,9 +93,14 @@ export function settleUpMessage(opts: {
   if (transfers.length === 0) lines.push("Everyone is settled up. Nobody owes anything.");
   for (const t of transfers) {
     const to = names[t.to];
-    lines.push(`${names[t.from]?.name ?? "Someone"} pays ${to?.name ?? "someone"} *${formatMoney(t.amount, currency)}*${to?.upiId ? ` (UPI: ${to.upiId})` : ""}`);
+    lines.push(
+      `${names[t.from]?.name ?? "Someone"} pays ${to?.name ?? "someone"} *${formatMoney(t.amount, currency)}*${to?.upiId ? ` (UPI: ${to.upiId})` : ""}`,
+    );
   }
-  lines.push("", `Trip total ${formatMoney(total, currency)}. ${transfers.length ? `${transfers.length} payment${transfers.length > 1 ? "s" : ""} settle everything.` : ""}`.trim());
+  lines.push(
+    "",
+    `Trip total ${formatMoney(total, currency)}. ${transfers.length ? `${transfers.length} payment${transfers.length > 1 ? "s" : ""} settle everything.` : ""}`.trim(),
+  );
   lines.push(`Details: ${link}`);
   return lines.join("\n");
 }
@@ -108,7 +121,12 @@ export function SettlementList({ compact }: { compact?: boolean }) {
     const key = `${t.from}-${t.to}`;
     setBusy(key);
     try {
-      await recordPayment(tripId, t, actor, `recorded ${memberById[t.from]?.name} paid ${memberById[t.to]?.name} ${formatMoney(t.amount, cur)}`);
+      await recordPayment(
+        tripId,
+        t,
+        actor,
+        `recorded ${memberById[t.from]?.name} paid ${memberById[t.to]?.name} ${formatMoney(t.amount, cur)}`,
+      );
       toast.success("Marked as paid");
     } catch (e) {
       toast.error((e as Error).message);
@@ -118,7 +136,13 @@ export function SettlementList({ compact }: { compact?: boolean }) {
   };
 
   if (members.length < 2)
-    return <EmptyState icon={<HandCoins className="size-8" />} title="Invite your group" body="Settlements appear once there are at least two people." />;
+    return (
+      <EmptyState
+        icon={<HandCoins className="size-8" />}
+        title="Invite your group"
+        body="Settlements appear once there are at least two people."
+      />
+    );
 
   return (
     <div className="space-y-4">
@@ -140,7 +164,13 @@ export function SettlementList({ compact }: { compact?: boolean }) {
             const key = `${t.from}-${t.to}`;
             const involvesMe = me && (t.from === me.id || t.to === me.id);
             return (
-              <li key={key} className={clsx("rounded-2xl border p-3", involvesMe ? "border-brand-200 bg-brand-50/50" : "border-line bg-white")}>
+              <li
+                key={key}
+                className={clsx(
+                  "rounded-2xl border p-3",
+                  involvesMe ? "border-brand-200 bg-brand-50/50" : "border-line bg-white",
+                )}
+              >
                 <div className="flex items-center gap-2">
                   <Avatar member={from} size={32} />
                   <div className="min-w-0 flex-1">
@@ -155,7 +185,10 @@ export function SettlementList({ compact }: { compact?: boolean }) {
                 {!compact && (
                   <div className="mt-3 flex flex-wrap justify-end gap-2 sm:-mt-1 sm:mb-0">
                     {to?.upiId && cur === "INR" && (
-                      <a className="btn-outline btn-sm" href={upiLink(to.upiId, to.name, t.amount, `${trip!.name} settlement`)}>
+                      <a
+                        className="btn-outline btn-sm"
+                        href={upiLink(to.upiId, to.name, t.amount, `${trip!.name} settlement`)}
+                      >
                         Pay via UPI
                       </a>
                     )}
@@ -171,18 +204,20 @@ export function SettlementList({ compact }: { compact?: boolean }) {
       )}
       {!compact && transfers.length > 0 && (
         <p className="text-xs text-ink-3">
-          {transfers.length} payment{transfers.length > 1 ? "s" : ""} settle everything. This is the provable minimum: debts are netted first (so circular debts cancel), then split into the most independent groups possible.
+          {transfers.length} payment{transfers.length > 1 ? "s" : ""} settle everything. This is the provable minimum:
+          debts are netted first (so circular debts cancel), then split into the most independent groups possible.
         </p>
       )}
       {!compact && payments.length > 0 && (
         <div>
-          <h4 className="mb-2 mt-2 text-sm font-bold text-ink-2">Recorded payments</h4>
+          <h4 className="mt-2 mb-2 text-sm font-bold text-ink-2">Recorded payments</h4>
           <ul className="space-y-1">
             {payments.map((p) => (
               <li key={p.id} className="flex items-center gap-2 rounded-xl bg-surface px-3 py-2 text-sm">
                 <Check className="size-4 text-green-600" />
                 <span className="flex-1">
-                  <b>{memberById[p.from]?.name}</b> paid <b>{memberById[p.to]?.name}</b> <span className="text-ink-3">· {timeAgo(p.createdAt)}</span>
+                  <b>{memberById[p.from]?.name}</b> paid <b>{memberById[p.to]?.name}</b>{" "}
+                  <span className="text-ink-3">· {timeAgo(p.createdAt)}</span>
                 </span>
                 <span className="font-semibold tnum">{formatMoney(p.amount, cur)}</span>
                 <button
@@ -200,4 +235,3 @@ export function SettlementList({ compact }: { compact?: boolean }) {
     </div>
   );
 }
-

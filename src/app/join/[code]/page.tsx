@@ -32,10 +32,18 @@ function Join() {
   }, [user, code, router]);
 
   return (
-    <main className="mx-auto max-w-md px-4 py-10">
+    <main id="main" tabIndex={-1} className="mx-auto max-w-md px-4 py-10 outline-none">
       <Logo />
       {err ? (
-        <ErrorState title="Invite not found" body={err} action={<Link className="btn-primary" href="/">Go home</Link>} />
+        <ErrorState
+          title="Invite not found"
+          body={err}
+          action={
+            <Link className="btn-primary" href="/">
+              Go home
+            </Link>
+          }
+        />
       ) : (
         <div className="flex flex-col items-center py-20 text-ink-2">
           <Spinner className="size-8 text-brand-600" />

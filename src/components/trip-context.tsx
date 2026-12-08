@@ -94,11 +94,7 @@ export function TripProvider({ tripId, children }: { tripId: string; children: R
   useEffect(() => {
     if (!user || !isMember) return;
     const d = db();
-    const sub = <T,>(
-      name: string,
-      q: ReturnType<typeof query>,
-      set: (rows: T[]) => void,
-    ) =>
+    const sub = <T,>(name: string, q: ReturnType<typeof query>, set: (rows: T[]) => void) =>
       onSnapshot(
         q,
         { includeMetadataChanges: true },
@@ -121,7 +117,14 @@ export function TripProvider({ tripId, children }: { tripId: string; children: R
       sub<Payment>("payments", query(c("payments"), orderBy("createdAt", "desc")), setPayments),
       sub<Activity>("activity", query(c("activity"), orderBy("at", "desc"), limit(60)), setActivity),
       sub<DayPlan>("plans", query(c("plans"), orderBy("date")), (r) =>
-        setPlans(r.sort((a, b) => a.date.localeCompare(b.date) || (a.time ?? "99").localeCompare(b.time ?? "99") || a.createdAt - b.createdAt)),
+        setPlans(
+          r.sort(
+            (a, b) =>
+              a.date.localeCompare(b.date) ||
+              (a.time ?? "99").localeCompare(b.time ?? "99") ||
+              a.createdAt - b.createdAt,
+          ),
+        ),
       ),
       sub<Poll>("polls", query(c("polls"), orderBy("createdAt", "desc"), limit(40)), setPolls),
     ];
@@ -151,7 +154,24 @@ export function TripProvider({ tripId, children }: { tripId: string; children: R
       isAdmin: !!(user && trip?.adminUids?.includes(user.uid)),
       memberById,
     };
-  }, [tripId, trip, members, stops, expenses, payments, activity, polls, plans, loaded, error, isMember, notFound, pendingMap, user, tripLoaded]);
+  }, [
+    tripId,
+    trip,
+    members,
+    stops,
+    expenses,
+    payments,
+    activity,
+    polls,
+    plans,
+    loaded,
+    error,
+    isMember,
+    notFound,
+    pendingMap,
+    user,
+    tripLoaded,
+  ]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

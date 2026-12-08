@@ -62,13 +62,24 @@ describe("fetchRate", () => {
     expect(fetchSpy).not.toHaveBeenCalled();
   });
   it("turns the service's rate into a locked integer", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ result: "success", rates: { INR: 92.816764 } })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ result: "success", rates: { INR: 92.816764 } })),
+    );
     expect(await fetchRate("USD", "INR")).toBe(92_816_764);
   });
   it("returns null when the service fails, so the user can type a rate", async () => {
-    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ result: "error" })));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => Response.json({ result: "error" })),
+    );
     expect(await fetchRate("USD", "INR")).toBeNull();
-    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => {
+        throw new Error("offline");
+      }),
+    );
     expect(await fetchRate("USD", "INR")).toBeNull();
   });
 });

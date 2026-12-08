@@ -32,7 +32,9 @@ function useInstallState(): "installed" | "prompt" | "ios" | "none" {
   return useSyncExternalStore(
     subscribe,
     () => {
-      const standalone = window.matchMedia("(display-mode: standalone)").matches || (navigator as { standalone?: boolean }).standalone === true;
+      const standalone =
+        window.matchMedia("(display-mode: standalone)").matches ||
+        (navigator as { standalone?: boolean }).standalone === true;
       if (standalone) return "installed";
       if (deferred) return "prompt";
       return /iphone|ipad|ipod/i.test(navigator.userAgent) ? "ios" : "none";
@@ -71,15 +73,21 @@ export function InstallButton({ label = "Install" }: { label?: string }) {
       <Sheet open={iosHelp} onClose={() => setIosHelp(false)} title="Add TripSplit to your Home Screen">
         <ol className="space-y-3 pb-3 text-[15px]">
           <li className="flex items-center gap-3">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-surface"><Share className="size-5 text-brand-600" /></span>
+            <span className="flex size-9 items-center justify-center rounded-xl bg-surface">
+              <Share className="size-5 text-brand-600" />
+            </span>
             Tap the Share button in Safari&apos;s toolbar.
           </li>
           <li className="flex items-center gap-3">
-            <span className="flex size-9 items-center justify-center rounded-xl bg-surface"><SquarePlus className="size-5 text-brand-600" /></span>
+            <span className="flex size-9 items-center justify-center rounded-xl bg-surface">
+              <SquarePlus className="size-5 text-brand-600" />
+            </span>
             Choose Add to Home Screen, then Add.
           </li>
         </ol>
-        <p className="pb-2 text-sm text-ink-2">TripSplit then opens full screen like an app, and expenses you add offline sync when you&apos;re back online.</p>
+        <p className="pb-2 text-sm text-ink-2">
+          TripSplit then opens full screen like an app, and expenses you add offline sync when you&apos;re back online.
+        </p>
       </Sheet>
     </>
   );

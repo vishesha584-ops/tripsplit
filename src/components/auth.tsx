@@ -37,7 +37,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (!u) {
         // Zero-friction: everyone gets an anonymous account instantly; Google can be linked later.
         signInAnonymously(a).catch((e) => {
-          setError(e?.code === "auth/operation-not-allowed" ? "Enable Anonymous sign-in in Firebase Auth." : "Could not sign in. Check your connection.");
+          setError(
+            e?.code === "auth/operation-not-allowed"
+              ? "Enable Anonymous sign-in in Firebase Auth."
+              : "Could not sign in. Check your connection.",
+          );
           setLoading(false);
         });
         return;
@@ -82,11 +86,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const actor = user ? { uid: user.uid, name: name || "Traveller" } : null;
 
-  return (
-    <Ctx.Provider value={{ user, loading, error, name, setName, actor, signInGoogle }}>
-      {children}
-    </Ctx.Provider>
-  );
+  return <Ctx.Provider value={{ user, loading, error, name, setName, actor, signInGoogle }}>{children}</Ctx.Provider>;
 }
 
 export function useAuth() {

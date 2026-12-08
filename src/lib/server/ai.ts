@@ -10,7 +10,9 @@ import { z } from "zod";
 
 const PROJECT_ID = process.env.NEXT_PUBLIC_FIREBASE_PROJECT_ID;
 // Google's public keys for Firebase Auth ID tokens.
-const JWKS = createRemoteJWKSet(new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"));
+const JWKS = createRemoteJWKSet(
+  new URL("https://www.googleapis.com/service_accounts/v1/jwk/securetoken@system.gserviceaccount.com"),
+);
 
 let client: Anthropic | null = null;
 const anthropic = () => (client ??= new Anthropic()); // reads ANTHROPIC_API_KEY
@@ -21,7 +23,10 @@ const google = () => (gemini ??= new GoogleGenAI({ apiKey: process.env.GEMINI_AP
 const GEMINI_MODELS = [process.env.GEMINI_MODEL || "gemini-3.8-flash", "gemini-3.5-flash-lite"];
 
 export class AIError extends Error {
-  constructor(message: string, public status: number) {
+  constructor(
+    message: string,
+    public status: number,
+  ) {
     super(message);
   }
 }
@@ -56,7 +61,13 @@ export function checkRateLimit(uid: string) {
   hits.set(uid, recent);
 }
 
+/** Untrusted text from the client: a trimmed string of at most `n` characters, or null. */
 export const clip = (v: unknown, n: number) => (typeof v === "string" ? v.slice(0, n).trim() || null : null);
+
+/** Most people a trip (or one interest) can have; anything larger is clamped. */
+export const MAX_GROUP = 50;
+/** Untrusted count from the client, as a whole number between 1 and MAX_GROUP. */
+export const clampCount = (v: unknown) => Math.min(Math.max(Math.round(Number(v)) || 1, 1), MAX_GROUP);
 
 /** Asks the configured provider for JSON matching `schema`. */
 export async function askAI<T extends z.ZodType>(schema: T, system: string, prompt: string): Promise<z.infer<T>> {
@@ -120,7 +131,8 @@ async function askClaude<T extends z.ZodType>(schema: T, system: string, prompt:
     return response.parsed_output as z.infer<T>;
   } catch (error) {
     if (error instanceof AIError) throw error;
-    if (error instanceof Anthropic.RateLimitError) throw new AIError("AI is busy right now. Try again in a minute.", 429);
+    if (error instanceof Anthropic.RateLimitError)
+      throw new AIError("AI is busy right now. Try again in a minute.", 429);
     if (error instanceof Anthropic.AuthenticationError) {
       console.error("ai: Anthropic key rejected");
       throw new AIError("AI suggestions are misconfigured on the server.", 503);

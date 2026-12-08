@@ -1,7 +1,17 @@
 // POST /api/explore - AI picks of real places on or near the trip's route that match the
 // group's chosen kinds of experiences (nature, adventure, heritage...). Same auth, rate limit and
 // provider handling as the stop guide (lib/server/ai.ts). Suggestions only: never used for money.
-import { AIError, aiConfigured, askAI, checkRateLimit, clip, errorResponse, providerName, verifyUser } from "@/lib/server/ai";
+import {
+  AIError,
+  aiConfigured,
+  askAI,
+  checkRateLimit,
+  clampCount,
+  clip,
+  errorResponse,
+  providerName,
+  verifyUser,
+} from "@/lib/server/ai";
 import { ExploreSchema, interestLabel, isInterest, type ExploreRequest } from "@/lib/explore";
 
 const SYSTEM = `You are the trip planner inside TripSplit, a group trip planner used mostly by Indian travellers.
@@ -14,7 +24,8 @@ Don't suggest the route's own stops again or their most obvious landmark only. P
 Don't quote prices or opening hours. Short sentences, no marketing language.`;
 
 export async function POST(req: Request) {
-  if (!aiConfigured()) return Response.json({ error: "AI suggestions aren't set up on this server yet." }, { status: 503 });
+  if (!aiConfigured())
+    return Response.json({ error: "AI suggestions aren't set up on this server yet." }, { status: 503 });
   try {
     checkRateLimit(await verifyUser(req));
 
@@ -30,15 +41,17 @@ export async function POST(req: Request) {
     if (stops.length < 1 || stops.some((s) => !s.name)) throw new AIError("Add the route's stops first.", 400);
     const wanted = (Array.isArray(body.interests) ? body.interests : []).filter((i) => isInterest(i?.id)).slice(0, 11);
     const wantedIds = new Set<string>(wanted.map((i) => i.id));
-    const interests = wanted.map((i) => `${interestLabel(i.id)} (${Math.min(Math.max(Number(i.count) || 1, 1), 50)})`);
+    const interests = wanted.map((i) => `${interestLabel(i.id)} (${clampCount(i.count)})`);
     if (interests.length === 0) throw new AIError("Pick at least one kind of experience.", 400);
 
     const prompt = [
-      `Trip: ${clip(body.tripName, 80) ?? "group trip"}, ${Math.min(Math.max(Number(body.groupSize) || 1, 1), 50)} people, ${clip(body.startDate, 10) ?? "?"} to ${clip(body.endDate, 10) ?? "?"}`,
+      `Trip: ${clip(body.tripName, 80) ?? "group trip"}, ${clampCount(body.groupSize)} people, ${clip(body.startDate, 10) ?? "?"} to ${clip(body.endDate, 10) ?? "?"}`,
       `Interests (people who want it): ${interests.join(", ")}`,
       "Route:",
       ...stops.map((s, i) => {
-        const when = [s.arrival && `arrive ${s.arrival}`, s.departure && `leave ${s.departure}`].filter(Boolean).join(", ");
+        const when = [s.arrival && `arrive ${s.arrival}`, s.departure && `leave ${s.departure}`]
+          .filter(Boolean)
+          .join(", ");
         return `${i + 1}. ${s.name}${s.area ? ` (${s.area})` : ""}${i > 0 && s.mode ? ` - reached by ${s.mode}` : ""}${when ? ` - ${when}` : ""}`;
       }),
     ].join("\n");
@@ -47,7 +60,11 @@ export async function POST(req: Request) {
     // Keep only suggestions that point at a real stop; on_the_way after the last stop makes no sense.
     const suggestions = out.suggestions
       // Only tag the interests the group actually asked for.
-      .map((s) => ({ ...s, afterStop: Math.round(s.afterStop), interests: s.interests.filter((i) => wantedIds.has(i)).slice(0, 3) }))
+      .map((s) => ({
+        ...s,
+        afterStop: Math.round(s.afterStop),
+        interests: s.interests.filter((i) => wantedIds.has(i)).slice(0, 3),
+      }))
       .filter((s) => s.afterStop >= 1 && s.afterStop <= stops.length && s.name.trim())
       .map((s) => (s.kind === "on_the_way" && s.afterStop === stops.length ? { ...s, kind: "near_stop" as const } : s))
       .slice(0, 6);

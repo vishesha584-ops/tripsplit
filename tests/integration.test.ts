@@ -36,7 +36,14 @@ describe("TripSplit against the emulator", () => {
 
   it("creates a trip and lets others join by code", async () => {
     const r = await aman.db.createTrip(
-      { name: "Rajasthan", origin: "Delhi", destination: "Udaipur", startDate: "2026-01-01", endDate: "2026-01-06", currency: "INR" },
+      {
+        name: "Rajasthan",
+        origin: "Delhi",
+        destination: "Udaipur",
+        startDate: "2026-01-01",
+        endDate: "2026-01-06",
+        currency: "INR",
+      },
       actor(aman),
     );
     tripId = r.tripId;
@@ -64,10 +71,23 @@ describe("TripSplit against the emulator", () => {
 
   it("detects a concurrent edit instead of silently overwriting it", async () => {
     const { collection, getDocs } = await import("firebase/firestore");
-    const members = (await getDocs(collection(aman.fb.db(), "trips", tripId, "members"))).docs.map((d) => ({ id: d.id, ...d.data() }));
+    const members = (await getDocs(collection(aman.fb.db(), "trips", tripId, "members"))).docs.map((d) => ({
+      id: d.id,
+      ...d.data(),
+    }));
     const a = members.find((m) => (m as { uid?: string }).uid === aman.uid)!.id;
     const r = members.find((m) => (m as { uid?: string }).uid === riya.uid)!.id;
-    const base = { title: "Dinner", amount: 240000, category: "food" as const, date: "2026-01-02", paidBy: r, splitType: "equal" as const, participants: [a, r], shares: { [a]: 120000, [r]: 120000 }, isFixed: false };
+    const base = {
+      title: "Dinner",
+      amount: 240000,
+      category: "food" as const,
+      date: "2026-01-02",
+      paidBy: r,
+      splitType: "equal" as const,
+      participants: [a, r],
+      shares: { [a]: 120000, [r]: 120000 },
+      isFixed: false,
+    };
     const id = await riya.db.addExpense(tripId, base, actor(riya), "Riya", "₹2,400");
     // Both open the expense at version 1 and save different changes at the same time.
     const results = await Promise.allSettled([
@@ -75,23 +95,51 @@ describe("TripSplit against the emulator", () => {
       riya.db.updateExpense(tripId, id, 1, { ...base, title: "Dinner (Riya)" }, actor(riya)),
     ]);
     const ok = results.filter((x) => x.status === "fulfilled").length;
-    const conflicts = results.filter((x) => x.status === "rejected" && (x.reason as Error).name === "ConflictError").length;
+    const conflicts = results.filter(
+      (x) => x.status === "rejected" && (x.reason as Error).name === "ConflictError",
+    ).length;
     expect(ok).toBe(1);
     expect(conflicts).toBe(1);
   });
 
   it("rejects splits that don't add up", async () => {
     await expect(
-      aman.db.addExpense(tripId, { title: "Bad", amount: 1000, category: "food", date: "2026-01-02", paidBy: "x", splitType: "exact", participants: ["x"], shares: { x: 999 }, isFixed: false }, actor(aman), "x", "₹10"),
+      aman.db.addExpense(
+        tripId,
+        {
+          title: "Bad",
+          amount: 1000,
+          category: "food",
+          date: "2026-01-02",
+          paidBy: "x",
+          splitType: "exact",
+          participants: ["x"],
+          shares: { x: 999 },
+          isFixed: false,
+        },
+        actor(aman),
+        "x",
+        "₹10",
+      ),
     ).rejects.toThrow(/add up/);
   });
 
   it("inserts a stop between two others with a single write, same order for everyone", async () => {
     const { collection, getDocs } = await import("firebase/firestore");
     const load = async (c: Client) =>
-      c.db.sortStops((await getDocs(collection(c.fb.db(), "trips", tripId, "stops"))).docs.map((d) => ({ id: d.id, ...d.data() }) as never));
+      c.db.sortStops(
+        (await getDocs(collection(c.fb.db(), "trips", tripId, "stops"))).docs.map(
+          (d) => ({ id: d.id, ...d.data() }) as never,
+        ),
+      );
     let stops = await load(aman);
-    await aman.db.addStop(tripId, stops[0].order, stops[1].order, { name: "Jaipur", modeFromPrev: "train" }, actor(aman));
+    await aman.db.addStop(
+      tripId,
+      stops[0].order,
+      stops[1].order,
+      { name: "Jaipur", modeFromPrev: "train" },
+      actor(aman),
+    );
     stops = await load(riya);
     // Two people insert between Delhi and Jaipur at the same moment
     await Promise.all([
@@ -115,27 +163,48 @@ describe("TripSplit against the emulator", () => {
       riya.db.votePoll(tripId, pollId, street, actor(riya)),
       neha.db.votePoll(tripId, pollId, lake, actor(neha)),
     ]);
-    const votes = (await getDoc(doc(aman.fb.db(), "trips", tripId, "polls", pollId))).data()!.votes as Record<string, string>;
+    const votes = (await getDoc(doc(aman.fb.db(), "trips", tripId, "polls", pollId))).data()!.votes as Record<
+      string,
+      string
+    >;
     expect(votes).toEqual({ [aman.uid]: lake, [riya.uid]: street, [neha.uid]: lake });
     // Aman can't change Riya's vote, and a stranger can't vote at all.
-    await expect(updateDoc(doc(aman.fb.db(), "trips", tripId, "polls", pollId), { [`votes.${riya.uid}`]: lake })).rejects.toThrow();
+    await expect(
+      updateDoc(doc(aman.fb.db(), "trips", tripId, "polls", pollId), { [`votes.${riya.uid}`]: lake }),
+    ).rejects.toThrow();
     await expect(stranger.db.votePoll(tripId, pollId, lake, actor(stranger))).rejects.toThrow();
     // Only the asker (or an admin) closes it; then votes are frozen.
-    await expect(neha.db.setPollClosed(tripId, { id: pollId, question: "Dinner?" } as never, true, actor(neha))).rejects.toThrow();
+    await expect(
+      neha.db.setPollClosed(tripId, { id: pollId, question: "Dinner?" } as never, true, actor(neha)),
+    ).rejects.toThrow();
     await riya.db.setPollClosed(tripId, { id: pollId, question: "Dinner?" } as never, true, actor(riya));
     await expect(neha.db.votePoll(tripId, pollId, street, actor(neha))).rejects.toThrow();
   });
 
   it("stores a foreign-currency expense with its locked rate", async () => {
     const { collection, getDocs, doc, getDoc } = await import("firebase/firestore");
-    const members = (await getDocs(collection(aman.fb.db(), "trips", tripId, "members"))).docs.map((d) => ({ id: d.id, ...(d.data() as { uid?: string }) }));
+    const members = (await getDocs(collection(aman.fb.db(), "trips", tripId, "members"))).docs.map((d) => ({
+      id: d.id,
+      ...(d.data() as { uid?: string }),
+    }));
     const a = members.find((m) => m.uid === aman.uid)!.id;
     const r = members.find((m) => m.uid === riya.uid)!.id;
     const { convertMinor } = await import("../src/lib/money");
     const amount = convertMinor(4500, 93_155_299); // $45.00
     const id = await aman.db.addExpense(
       tripId,
-      { title: "Museum", amount, category: "activities", date: "2026-01-03", paidBy: a, splitType: "equal", participants: [a, r], shares: { [a]: amount - Math.floor(amount / 2), [r]: Math.floor(amount / 2) }, isFixed: false, fx: { currency: "USD", amount: 4500, rateMicro: 93_155_299 } },
+      {
+        title: "Museum",
+        amount,
+        category: "activities",
+        date: "2026-01-03",
+        paidBy: a,
+        splitType: "equal",
+        participants: [a, r],
+        shares: { [a]: amount - Math.floor(amount / 2), [r]: Math.floor(amount / 2) },
+        isFixed: false,
+        fx: { currency: "USD", amount: 4500, rateMicro: 93_155_299 },
+      },
       actor(aman),
       "Aman",
       "₹4,191.99",
@@ -155,15 +224,35 @@ describe("TripSplit against the emulator", () => {
     await Promise.all(rows.map((d, i) => (i ? aman : riya).db.updateDayPlan(tripId, d.id, { done: true })));
     const after = (await getDocs(collection(neha.fb.db(), "trips", tripId, "plans"))).docs.map((d) => d.data().done);
     expect(after).toEqual([true, true]);
-    await expect(stranger.db.addDayPlan(tripId, { date: "2026-01-02", time: null, title: "spam" }, actor(stranger))).rejects.toThrow();
+    await expect(
+      stranger.db.addDayPlan(tripId, { date: "2026-01-02", time: null, title: "spam" }, actor(stranger)),
+    ).rejects.toThrow();
     // Only the plan fields can change (no rewriting who added it).
-    await expect(updateDoc(doc(riya.fb.db(), "trips", tripId, "plans", rows[0].id), { createdBy: "someone else" })).rejects.toThrow();
+    await expect(
+      updateDoc(doc(riya.fb.db(), "trips", tripId, "plans", rows[0].id), { createdBy: "someone else" }),
+    ).rejects.toThrow();
   });
 
   it("locks expenses once the admin closes the trip", async () => {
     await aman.db.setTripStatus(tripId, "closed", actor(aman));
     await expect(
-      riya.db.addExpense(tripId, { title: "Late", amount: 100, category: "food", date: "2026-01-03", paidBy: "x", splitType: "equal", participants: ["x"], shares: { x: 100 }, isFixed: false }, actor(riya), "x", "₹1"),
+      riya.db.addExpense(
+        tripId,
+        {
+          title: "Late",
+          amount: 100,
+          category: "food",
+          date: "2026-01-03",
+          paidBy: "x",
+          splitType: "equal",
+          participants: ["x"],
+          shares: { x: 100 },
+          isFixed: false,
+        },
+        actor(riya),
+        "x",
+        "₹1",
+      ),
     ).rejects.toThrow();
   });
 

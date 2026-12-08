@@ -61,61 +61,82 @@
 }
 
 @keyframes fade-up {
-  from { opacity: 0; transform: translateY(6px); }
-  to { opacity: 1; transform: none; }
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 @keyframes sheet-up {
-  from { transform: translateY(100%); }
-  to { transform: none; }
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
 }
 
-html { -webkit-tap-highlight-color: transparent; }
+html {
+  -webkit-tap-highlight-color: transparent;
+}
 body {
   background: var(--color-surface);
   color: var(--color-ink);
 }
 
 @utility card {
-    @apply rounded-2xl border border-line bg-white shadow-card;
+  @apply rounded-2xl border border-line bg-white shadow-card;
 }
 
 @utility btn {
-    @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 h-11 text-sm font-semibold transition active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none select-none whitespace-nowrap;
+  @apply inline-flex h-11 items-center justify-center gap-2 rounded-xl px-4 text-sm font-semibold whitespace-nowrap transition select-none active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
 }
 
-@utility btn-primary { @apply btn bg-brand-600 text-white hover:bg-brand-700 shadow-sm;
+@utility btn-primary {
+  @apply btn bg-brand-600 text-white shadow-sm hover:bg-brand-700;
 }
 
-@utility btn-accent { @apply btn bg-marigold-500 text-ink hover:bg-marigold-400 shadow-sm;
+@utility btn-accent {
+  @apply btn bg-marigold-500 text-ink shadow-sm hover:bg-marigold-400;
 }
 
-@utility btn-ghost { @apply btn bg-transparent text-ink-2 hover:bg-brand-50 hover:text-brand-700;
+@utility btn-ghost {
+  @apply btn bg-transparent text-ink-2 hover:bg-brand-50 hover:text-brand-700;
 }
 
-@utility btn-soft { @apply btn bg-brand-50 text-brand-700 hover:bg-brand-100;
+@utility btn-soft {
+  @apply btn bg-brand-50 text-brand-700 hover:bg-brand-100;
 }
 
-@utility btn-outline { @apply btn border border-line bg-white text-ink hover:bg-surface;
+@utility btn-outline {
+  @apply btn border border-line bg-white text-ink hover:bg-surface;
 }
 
-@utility btn-danger { @apply btn bg-red-50 text-red-700 hover:bg-red-100;
+@utility btn-danger {
+  @apply btn bg-red-50 text-red-700 hover:bg-red-100;
 }
 
-@utility btn-sm { @apply h-9 px-3 text-[13px] rounded-lg;
+@utility btn-sm {
+  @apply h-9 rounded-lg px-3 text-[13px];
 }
 
 @utility input {
-    @apply w-full h-11 rounded-xl border border-line bg-white px-3.5 text-[15px] text-ink placeholder:text-ink-3 outline-none transition focus:border-brand-400 focus:ring-4 focus:ring-brand-100;
+  @apply h-11 w-full rounded-xl border border-line bg-white px-3.5 text-[15px] text-ink transition outline-none placeholder:text-ink-3 focus:border-brand-400 focus:ring-4 focus:ring-brand-100;
 }
 
-@utility label { @apply block text-[13px] font-semibold text-ink-2 mb-1.5;
+@utility label {
+  @apply mb-1.5 block text-[13px] font-semibold text-ink-2;
 }
 
 @utility chip {
-    @apply inline-flex items-center gap-1.5 rounded-full px-2.5 h-7 text-xs font-semibold;
+  @apply inline-flex h-7 items-center gap-1.5 rounded-full px-2.5 text-xs font-semibold;
 }
 
-@utility tnum { font-variant-numeric: tabular-nums;
+@utility tnum {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Boarding-pass ticket: perforated notches on both sides at --tear from the top */
@@ -123,21 +144,42 @@ body {
   --tear: 62%;
   background: var(--color-ink);
   border-radius: 1.5rem;
-  -webkit-mask: radial-gradient(circle 13px at 0 var(--tear), #0000 98%, #000) left / 51% 100% no-repeat,
+  -webkit-mask:
+    radial-gradient(circle 13px at 0 var(--tear), #0000 98%, #000) left / 51% 100% no-repeat,
     radial-gradient(circle 13px at 100% var(--tear), #0000 98%, #000) right / 51% 100% no-repeat;
-  mask: radial-gradient(circle 13px at 0 var(--tear), #0000 98%, #000) left / 51% 100% no-repeat,
+  mask:
+    radial-gradient(circle 13px at 0 var(--tear), #0000 98%, #000) left / 51% 100% no-repeat,
     radial-gradient(circle 13px at 100% var(--tear), #0000 98%, #000) right / 51% 100% no-repeat;
 }
-@utility font-display { font-family: var(--font-display); letter-spacing: -0.02em; }
+@utility font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.02em;
+}
 
-:focus-visible { outline: 2px solid var(--color-brand-500); outline-offset: 2px; }
+:focus-visible {
+  outline: 2px solid var(--color-brand-500);
+  outline-offset: 2px;
+}
 /* Map tiles: quieter, cooler base so mode-coloured route lines stand out */
-.ts-tiles { filter: grayscale(0.85) brightness(1.06) contrast(0.92); }
+.ts-tiles {
+  filter: grayscale(0.85) brightness(1.06) contrast(0.92);
+}
 
 @media (prefers-reduced-motion: reduce) {
-  *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
 }
 @media print {
-  header, nav, .print\:hidden { display: none !important; }
-  body { background: white; }
+  header,
+  nav,
+  .print\:hidden {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
 }
