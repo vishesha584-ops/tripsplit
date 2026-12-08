@@ -22,6 +22,9 @@ Be specific to that exact place (named sights, dishes, areas), practical and con
 Don't quote exact prices or opening hours, since they change; give ranges or say to check locally.
 Write for someone reading on a phone: short sentences, no marketing language.`;
 
+/** Two Gemini attempts of up to 25 s each, plus sign-in checks. */
+export const maxDuration = 60;
+
 export async function POST(req: Request) {
   if (!aiConfigured())
     return Response.json({ error: "AI suggestions aren't set up on this server yet." }, { status: 503 });

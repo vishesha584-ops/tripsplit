@@ -21,6 +21,8 @@ const google = () => (gemini ??= new GoogleGenAI({ apiKey: process.env.GEMINI_AP
 
 // Free-tier Gemini models, best first. If one is rate-limited or overloaded we try the next.
 const GEMINI_MODELS = [process.env.GEMINI_MODEL || "gemini-3.8-flash", "gemini-3.5-flash-lite"];
+/** Per-model time limit: a stuck model falls through to the next one instead of hanging the request. */
+export const GEMINI_TIMEOUT_MS = 25_000;
 
 export class AIError extends Error {
   constructor(
@@ -84,7 +86,12 @@ async function askGemini<T extends z.ZodType>(schema: T, system: string, prompt:
       const res = await google().models.generateContent({
         model,
         contents: prompt,
-        config: { systemInstruction: system, responseMimeType: "application/json", responseJsonSchema: jsonSchema },
+        config: {
+          systemInstruction: system,
+          responseMimeType: "application/json",
+          responseJsonSchema: jsonSchema,
+          abortSignal: AbortSignal.timeout(GEMINI_TIMEOUT_MS),
+        },
       });
       const text = res.text;
       // Empty text usually means the answer was blocked by a safety filter.
@@ -95,6 +102,11 @@ async function askGemini<T extends z.ZodType>(schema: T, system: string, prompt:
     } catch (error) {
       if (error instanceof AIError) throw error;
       if (error instanceof SyntaxError) throw new AIError("The suggestions came back incomplete. Try again.", 502);
+      if (isTimeout(error)) {
+        console.warn(`ai: ${model} timed out after ${GEMINI_TIMEOUT_MS / 1000}s`);
+        lastStatus = 504;
+        continue;
+      }
       if (error instanceof ApiError) {
         lastStatus = error.status;
         // Rate-limited, overloaded or model unavailable: try the next free model.
@@ -109,10 +121,12 @@ async function askGemini<T extends z.ZodType>(schema: T, system: string, prompt:
       throw error;
     }
   }
-  throw lastStatus === 429
-    ? new AIError("The free AI quota is used up for now. Try again in a minute.", 429)
-    : new AIError("AI suggestions are unavailable right now.", 502);
+  if (lastStatus === 429) throw new AIError("The free AI quota is used up for now. Try again in a minute.", 429);
+  if (lastStatus === 504) throw new AIError("The AI is taking too long right now. Try again in a minute.", 504);
+  throw new AIError("AI suggestions are unavailable right now.", 502);
 }
+
+const isTimeout = (e: unknown) => e instanceof Error && (e.name === "TimeoutError" || e.name === "AbortError");
 
 async function askClaude<T extends z.ZodType>(schema: T, system: string, prompt: string): Promise<z.infer<T>> {
   try {

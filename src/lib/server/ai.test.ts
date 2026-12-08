@@ -130,6 +130,19 @@ describe("askAI with Gemini", () => {
     expect(generateContent).toHaveBeenCalledTimes(1);
   });
 
+  it("moves on to the next model when one is too slow, and says so if all are", async () => {
+    vi.stubEnv("GEMINI_API_KEY", "test-key");
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    const timeout = Object.assign(new Error("The operation timed out."), { name: "TimeoutError" });
+    generateContent
+      .mockRejectedValueOnce(timeout)
+      .mockResolvedValueOnce({ text: JSON.stringify({ summary: "Quick" }) });
+    await expect(askAI(Schema, "sys", "x")).resolves.toEqual({ summary: "Quick" });
+    expect(generateContent.mock.calls[0][0].config.abortSignal).toBeInstanceOf(AbortSignal);
+    generateContent.mockRejectedValue(timeout);
+    await expect(askAI(Schema, "sys", "x")).rejects.toMatchObject({ status: 504 });
+  });
+
   it("treats an empty (blocked) answer as no suggestions", async () => {
     vi.stubEnv("GEMINI_API_KEY", "test-key");
     generateContent.mockResolvedValue({ text: "" });

@@ -23,6 +23,9 @@ Weigh interests by how many people want them, but give everyone something. Mix t
 Don't suggest the route's own stops again or their most obvious landmark only. Prefer well-known, reliable places; never invent places. If you aren't confident a place exists, leave it out.
 Don't quote prices or opening hours. Short sentences, no marketing language.`;
 
+/** Two Gemini attempts of up to 25 s each, plus sign-in checks. */
+export const maxDuration = 60;
+
 export async function POST(req: Request) {
   if (!aiConfigured())
     return Response.json({ error: "AI suggestions aren't set up on this server yet." }, { status: 503 });
