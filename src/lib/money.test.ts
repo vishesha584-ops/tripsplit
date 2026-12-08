@@ -1,5 +1,5 @@
-import { describe, expect, it } from "vitest";
-import { convertMinor, parseRate, rateToInput } from "./money";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { convertMinor, fetchRate, formatMoney, minorToInput, parseAmount, parseRate, rateToInput } from "./money";
 
 describe("currency conversion", () => {
   it("parses rates exactly, up to 6 decimals", () => {
@@ -28,5 +28,47 @@ describe("currency conversion", () => {
     const a = Array.from({ length: 50 }, (_, i) => convertMinor(12345 + i, 3_672_500));
     const b = Array.from({ length: 50 }, (_, i) => convertMinor(12345 + i, 3_672_500));
     expect(a).toEqual(b);
+  });
+});
+
+describe("typed amounts", () => {
+  it("parses rupees into paise without float error", () => {
+    expect(parseAmount("1,200.5")).toBe(120050);
+    expect(parseAmount("0.1")).toBe(10);
+    expect(parseAmount(".05")).toBe(5);
+    expect(parseAmount("33.33")).toBe(3333);
+    expect(parseAmount("1.234")).toBeNull();
+    expect(parseAmount("-5")).toBeNull();
+    expect(parseAmount("abc")).toBeNull();
+  });
+  it("round-trips paise back into an input value", () => {
+    expect(minorToInput(120050)).toBe("1200.50");
+    expect(minorToInput(5000)).toBe("50");
+    expect(minorToInput(-3333)).toBe("-33.33");
+  });
+  it("formats with the Indian grouping and the trip currency", () => {
+    expect(formatMoney(673833)).toBe("₹6,738.33");
+    expect(formatMoney(275800000)).toBe("₹27,58,000");
+    expect(formatMoney(4500, "USD")).toBe("$45");
+  });
+});
+
+describe("fetchRate", () => {
+  afterEach(() => vi.unstubAllGlobals());
+  it("is exactly 1 for the same currency, without a network call", async () => {
+    const fetchSpy = vi.fn();
+    vi.stubGlobal("fetch", fetchSpy);
+    expect(await fetchRate("INR", "INR")).toBe(1_000_000);
+    expect(fetchSpy).not.toHaveBeenCalled();
+  });
+  it("turns the service's rate into a locked integer", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ result: "success", rates: { INR: 92.816764 } })));
+    expect(await fetchRate("USD", "INR")).toBe(92_816_764);
+  });
+  it("returns null when the service fails, so the user can type a rate", async () => {
+    vi.stubGlobal("fetch", vi.fn(async () => Response.json({ result: "error" })));
+    expect(await fetchRate("USD", "INR")).toBeNull();
+    vi.stubGlobal("fetch", vi.fn(async () => { throw new Error("offline"); }));
+    expect(await fetchRate("USD", "INR")).toBeNull();
   });
 });

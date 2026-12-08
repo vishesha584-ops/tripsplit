@@ -9,7 +9,8 @@ import { useAuth } from "@/components/auth";
 import { AccountButton, Logo } from "@/components/brand";
 import { SetupNotice } from "@/components/setup-notice";
 import { EmptyState, NamePrompt, Skeleton, Spinner, formatDay } from "@/components/ui";
-import { createDemoTrip, resolveJoinCode } from "@/lib/db";
+import { resolveJoinCode } from "@/lib/db";
+import { createDemoTrip } from "@/lib/demo-seed";
 import { db, firebaseConfigured } from "@/lib/firebase";
 import type { Trip } from "@/lib/types";
 

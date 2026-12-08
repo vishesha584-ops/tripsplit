@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildItinerary } from "./itinerary";
+import { buildItinerary, currentStopIndex } from "./itinerary";
 import type { Member, Stop } from "./types";
 
 const stop = (id: string, name: string, arrival: string | null, departure: string | null): Stop =>
@@ -31,5 +31,26 @@ describe("buildItinerary", () => {
   });
   it("lists stops without dates separately", () => {
     expect(undated.map((s) => s.name)).toEqual(["Somewhere"]);
+  });
+});
+
+describe("currentStopIndex", () => {
+  const stops = [
+    stop("a", "Delhi", null, "2026-12-03T06:00"),
+    stop("b", "Jaipur", "2026-12-03T10:30", "2026-12-05T09:00"),
+    stop("c", "Pushkar", "2026-12-05T13:00", "2026-12-06T08:00"),
+    stop("d", "Udaipur", "2026-12-08T14:00", null),
+  ];
+  it("puts you at the stop you're at", () => {
+    expect(currentStopIndex(stops, "2026-12-04")).toEqual({ idx: 1, label: "You're here" });
+  });
+  it("prefers the later stop on a travel day", () => {
+    expect(currentStopIndex(stops, "2026-12-05")).toEqual({ idx: 2, label: "You're here" });
+  });
+  it("points at the next stop on a day between stops", () => {
+    expect(currentStopIndex(stops, "2026-12-07")).toEqual({ idx: 3, label: "Next up" });
+  });
+  it("says nothing before the trip has started", () => {
+    expect(currentStopIndex(stops, "2026-12-01")).toBeNull();
   });
 });

@@ -7,8 +7,11 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit",
     "test": "vitest run src",
+    "test:coverage": "vitest run src --coverage",
     "test:integration": "vitest run tests",
+    "test:emulator": "firebase emulators:exec --only firestore,auth --project demo-tripsplit \"vitest run tests\"",
     "emulators": "firebase emulators:start --only firestore,auth --project demo-tripsplit"
   },
   "dependencies": {
@@ -38,6 +41,7 @@
     "@types/node": "^24.19.4",
     "@types/react": "^19",
     "@types/react-dom": "^19",
+    "@vitest/coverage-v8": "^5.1.2",
     "eslint": "^10",
     "eslint-config-next": "16.5.0",
     "firebase-tools": "^15.38.1",

@@ -1,4 +1,5 @@
 "use client";
+import Image from "next/image";
 import Link from "next/link";
 import { LogIn } from "lucide-react";
 import { toast } from "sonner";
@@ -29,8 +30,7 @@ export function AccountButton() {
   if (!user.isAnonymous)
     return (
       <span className="hidden sm:inline-flex items-center gap-2 text-sm text-ink-2">
-        {/* eslint-disable-next-line @next/next/no-img-element -- tiny external Google avatar */}
-        {user.photoURL ? <img src={user.photoURL} alt="" className="size-7 rounded-full" /> : null}
+        {user.photoURL ? <Image src={user.photoURL} alt="" width={28} height={28} unoptimized className="size-7 rounded-full" /> : null}
         {name}
       </span>
     );

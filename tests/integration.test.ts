@@ -3,20 +3,22 @@
 // Then:                      npm run test:integration
 import { beforeAll, describe, expect, it, vi } from "vitest";
 import type * as DbMod from "../src/lib/db";
+import type * as DemoMod from "../src/lib/demo-seed";
 import type * as FbMod from "../src/lib/firebase";
 
 process.env.NEXT_PUBLIC_USE_FIREBASE_EMULATOR = "1";
 
-type Client = { db: typeof DbMod; fb: typeof FbMod; uid: string; name: string };
+type Client = { db: typeof DbMod; demo: typeof DemoMod; fb: typeof FbMod; uid: string; name: string };
 
 async function client(name: string): Promise<Client> {
   vi.resetModules();
   (globalThis as { __tripsplitAppName?: string }).__tripsplitAppName = `user-${name}-${Math.random()}`;
   const fb = await import("../src/lib/firebase");
   const db = await import("../src/lib/db");
+  const demo = await import("../src/lib/demo-seed");
   const { signInAnonymously } = await import("firebase/auth");
   const cred = await signInAnonymously(fb.auth());
-  return { db, fb, uid: cred.user.uid, name };
+  return { db, demo, fb, uid: cred.user.uid, name };
 }
 
 const actor = (c: Client) => ({ uid: c.uid, name: c.name });
@@ -166,7 +168,7 @@ describe("TripSplit against the emulator", () => {
   });
 
   it("seeds the demo trip", async () => {
-    const id = await aman.db.createDemoTrip(actor(aman));
+    const id = await aman.demo.createDemoTrip(actor(aman));
     const { collection, getDocs } = await import("firebase/firestore");
     const ex = await getDocs(collection(aman.fb.db(), "trips", id, "expenses"));
     expect(ex.size).toBe(11);

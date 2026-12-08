@@ -1,5 +1,7 @@
 # TripSplit
 
+[![CI](https://github.com/vishesha584-ops/tripsplit/actions/workflows/ci.yml/badge.svg)](https://github.com/vishesha584-ops/tripsplit/actions/workflows/ci.yml)
+
 Plan a group trip together and split the costs fairly. TripSplit is a real-time, multi-user web app for multi-stop trips: everyone edits the same route and expense list live, people can join late or leave early, and when the trip closes the app produces a full cost analysis and the **fewest possible payments** to settle up.
 
 Built for **GDG IIT Patna × Hack2Skill: TripSplit**.
@@ -36,10 +38,13 @@ Two rules guided the design: **AI suggests, code decides** (AI output never touc
 - AI is optional. Without an AI key every feature except suggestions still works.
 
 ## How it meets the evaluation criteria
-- **Code quality:** TypeScript throughout; money, itinerary and settlement logic are pure functions in `src/lib/` with no UI or database code, so they're easy to test and reuse. One data layer (`src/lib/db.ts`) does all writes.
+- **Code quality:** TypeScript throughout; money, itinerary and settlement logic are pure functions in `src/lib/` with no UI or database code, so they're easy to test and reuse. One data layer (`src/lib/db.ts`) does all writes; the demo trip data is kept separately in `src/lib/demo-seed.ts`. Strict TypeScript and ESLint run on every push in [CI](.github/workflows/ci.yml).
 - **Security:** Firestore security rules enforce membership, roles, per-person poll votes, version checks on expenses and locking of closed trips on the server. AI keys stay server-side; the AI routes verify the Firebase ID token, validate input and output with Zod, cap input sizes and rate-limit each user (12 requests per 10 minutes). Baseline security headers (`nosniff`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy`) are set in `next.config.ts`.
 - **Efficiency:** field-level writes, one document per item, and live listeners instead of polling. Road routes and AI answers are computed once and cached in Firestore for the whole group. External calls are debounced with timeouts. The service worker caches the app shell.
-- **Testing:** 25 unit tests (splits, rounding, late joiners, circular debts, minimal settlement, the problem statement's scenario, currency conversion, itinerary) and 11 integration tests where two real users hit the Firebase emulator at the same time, including the security rules.
+- **Testing:** 56 unit tests and 11 integration tests, run by GitHub Actions on every push (typecheck, lint, unit tests with coverage, integration tests, build).
+  - *Money and planning logic:* splits, rounding, late joiners, circular debts, minimal settlement, the problem statement's scenario, currency conversion, the itinerary and where you are today. The money code has over 95% line coverage (`npm run test:coverage`).
+  - *AI routes:* sign-in required, rate limit, input caps, suggestions for stops that don't exist are dropped, Gemini falls back to the next free model, internal errors never leak to the client.
+  - *Integration:* two real users hit the Firebase emulator at the same time: simultaneous edits, version conflicts, poll votes, closed trips and the security rules.
 - **Accessibility:** semantic HTML with labelled controls, `aria-current` on navigation, dialogs that take and return focus and close with Escape, keyboard drag-and-drop with up/down buttons as an alternative, visible focus rings, `prefers-reduced-motion` respected, and text colours checked against WCAG AA contrast with axe-core.
 
 ## Features
@@ -165,9 +170,10 @@ npm run dev                  # terminal 2
 
 ### Tests
 ```bash
-npm test                     # engine: splits, rounding, late joiners, circular debts, minimal settlement, PS scenario
-npm run test:integration     # two real users against the emulator + security rules (start the emulator first)
-# or in one go: npx firebase emulators:exec --only firestore,auth "npm run test:integration"
+npm test                     # 56 unit tests: money engine, currency, itinerary, AI route guards
+npm run test:coverage        # the same, with a coverage report
+npm run test:emulator        # starts the Firestore emulator and runs the 11 two-user integration tests (needs Java)
+npm run typecheck && npm run lint
 ```
 
 ### Deploy (Vercel)
@@ -189,7 +195,8 @@ Import the repo in Vercel, add the `NEXT_PUBLIC_FIREBASE_*` variables (and `GEMI
 src/lib/engine.ts        deterministic split / balance / settlement engine (+ engine.test.ts)
 src/lib/money.ts         integer paise, formatting, locked-rate currency conversion (+ tests)
 src/lib/itinerary.ts     day-by-day plan derived from stops, people and expenses (+ tests)
-src/lib/db.ts            all Firestore writes: transactions, fractional ordering, version checks, demo seed
+src/lib/db.ts            all Firestore writes: transactions, fractional ordering, version checks
+src/lib/demo-seed.ts     the pre-filled Rajasthan demo trip (the problem statement's scenario)
 src/lib/firebase.ts      Firebase init (offline cache, emulator support)
 src/lib/server/ai.ts     server-only AI calls: token check, rate limit, Gemini/Claude with a Zod schema
 src/components/          trip context (live listeners), expense sheet, day sheet, polls, balances, UI kit
@@ -198,4 +205,8 @@ src/app/api/             stop-guide and explore (AI) route handlers
 public/sw.js             service worker for the installable app
 firestore.rules          server-side security rules
 tests/integration.test.ts  multi-user tests against the emulator
+.github/workflows/ci.yml   typecheck, lint, tests and build on every push
 ```
+
+## License
+[MIT](LICENSE)
