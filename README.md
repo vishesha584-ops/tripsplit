@@ -26,8 +26,8 @@ Built for **GDG IIT Patna × Hack2Skill: TripSplit**.
 2. **Place search when adding stops.** Type "Pushk…" and pick *Pushkar, Rajasthan*. Suggestions are biased towards the neighbouring stop, so the right Ajmer is found.
 3. **AI guide for every stop (Google Gemini, free tier).** Open *Places, food and tips* on any stop for 3–5 sights (with time needed), local food to try and practical tips, tailored to the group's time there and the stops before and after. One tap adds a sight to the stop's notes. The guide is generated once and cached on the stop, so the whole group shares it; it shows *Refresh* if the stop changes. **Suggestions only: the AI never touches expenses or the settlement.**
 4. **Explore along the route, matched to the group's vibe (AI).** Each person picks the kinds of experiences they want (nature, adventure, history and heritage, spiritual, food, wildlife, relaxing, nightlife, shopping, photo spots, offbeat). The group's mix, with how many people want each, goes to the AI, which suggests 4–6 real places *on the way* between stops or *near* a stop, each with why it fits, time needed, detour and which interests it serves. One tap adds an on-the-way place as a new stop in the right spot (the map and leg times update for everyone), or adds a nearby place to that stop's notes. Results are shared by the whole group and marked out of date when the route or picks change. The stop guide also leans towards the group's interests.
-5. **Trip overview at a glance.** Home has a route card: stops, total distance, time on the move, nights, a mini map, a compact itinerary with each leg's mode, km and time, and a *You're here / Next up* marker from today's date.
-6. **Day-by-day itinerary.** Plan → *Day by day* turns the route into a daily plan: leave/arrive times, each leg's mode and travel time, full days at a stop, where you sleep each night, who joins or leaves that day, and what was spent. It opens on today, and Home shows a *Today* card. Nothing extra to maintain: it's derived from the route, people and expenses.
+5. **Home that shows only what matters.** A boarding-pass card with the route line (each leg's travel mode), stops, distance, nights and people, plus *your* balance and the group's spend. Below it: *Up next* (the next departure, arrival or plan, with a live countdown and where you are now), any poll waiting for your vote, what you need to pay, and the latest spending.
+6. **Day-by-day itinerary.** Plan → *Day by day* turns the route into a daily plan: leave/arrive times, each leg's mode and travel time, full days at a stop, where you sleep each night, who joins or leaves that day, and what was spent. The route part is derived from the stops, people and expenses, so there's nothing extra to maintain. Tap a day to open its full schedule: add your own plans with a time (shared live with the group), get AI ideas for the town you're in and add them to the day in one tap, and see or add that day's expenses.
 7. **Live polls.** *Decide together* in Group: ask a question with 2–6 options and watch votes arrive live, with who voted for what. Polls waiting for your vote appear on Home (vote right there) and as a dot on the Group tab. Each vote is its own field keyed by your account, so simultaneous votes never overwrite each other, and the security rules stop anyone changing someone else's vote; only the asker or an admin can close a poll.
 8. **Multi-currency expenses.** Pay in USD, EUR, AED, THB and 16 more: pick the currency, today's rate fills in (free [ExchangeRate-API](https://www.exchangerate-api.com) open endpoint) and stays editable, and the converted amount is what gets split. The rate is **locked into the expense** as an integer (rate × 10⁶) and converted with exact integer maths, so balances never shift when rates move. The list shows both amounts (*₹4,191.99, paid $45*); the CSV includes the original amount and rate.
 9. **Settle up on WhatsApp.** Money → *Settle up* shows what you owe or get back in one big number, lets you pay by UPI, and shares the whole plan (who pays whom, amounts, UPI IDs, trip link) to the group's WhatsApp in one tap.
@@ -45,7 +45,7 @@ Built for **GDG IIT Patna × Hack2Skill: TripSplit**.
 
 ## Tech stack
 - **Next.js 16** (App Router, React 19, TypeScript) + **Tailwind CSS v4**
-- **Firebase**: Cloud Firestore (real-time listeners, transactions, offline cache), Firebase Auth (anonymous + Google), security rules
+- **Firebase**: Cloud Firestore (real-time listeners, transactions, offline cache), Firebase Auth (anonymous; Google sign-in optional), security rules
 - **Google Gemini API** (`@google/genai`, free tier) for the AI stop guide, with optional Claude (`@anthropic-ai/sdk`), **Recharts** for charts, **Leaflet** for the map, **dnd-kit** for drag-to-reorder, **fractional-indexing** for conflict-free ordering, lucide icons, sonner toasts, qrcode.react
 - **Vitest** for unit tests and emulator-backed integration tests
 - Open-source libraries used (declared per hackathon rules): next, react, firebase, @google/genai, @anthropic-ai/sdk, zod, jose, recharts, leaflet, @dnd-kit/*, fractional-indexing, lucide-react, sonner, qrcode.react, clsx, nanoid, vitest, firebase-tools, playwright-core (screenshots only). Started from `create-next-app`.
@@ -98,7 +98,7 @@ For each person: `net = paid − share of costs + payments sent − payments rec
 ## Setup
 
 ```bash
-cd tripsplit
+git clone https://github.com/vishesha584-ops/tripsplit && cd tripsplit
 npm install
 cp .env.example .env.local   # fill in your Firebase web config
 npm run dev
@@ -133,27 +133,35 @@ npm run dev                  # terminal 2
 ```bash
 npm test                     # engine: splits, rounding, late joiners, circular debts, minimal settlement, PS scenario
 npm run test:integration     # two real users against the emulator + security rules (start the emulator first)
+# or in one go: npx firebase emulators:exec --only firestore,auth "npm run test:integration"
 ```
 
 ### Deploy (Vercel)
-Import the repo in Vercel, set the root directory to `tripsplit`, add the `NEXT_PUBLIC_FIREBASE_*` variables, and deploy.
+Import the repo in Vercel, add the `NEXT_PUBLIC_FIREBASE_*` variables (and `GEMINI_API_KEY` for the AI features), and deploy.
 
 ## Screenshots
-| Home | Trip overview |
+| Home (desktop) | Route and map |
 |---|---|
-| ![Home](docs/01-home-desktop.png) | ![Overview](docs/02-overview-desktop.png) |
-| **Route** | **Summary & settlement** |
-| ![Route](docs/03-route-desktop.png) | ![Summary](docs/06-summary-desktop.png) |
-| **Add expense (mobile)** | **Route (mobile)** |
-| ![Add expense](docs/09-add-expense-mobile.png) | ![Route mobile](docs/11-route-mobile.png) |
+| ![Home](docs/02-trip-home-desktop.png) | ![Route](docs/03-route-desktop.png) |
+| **Settle up** | **Insights** |
+| ![Settle up](docs/04-settle-up-desktop.png) | ![Insights](docs/05-insights-desktop.png) |
+
+| Home (phone) | A day's schedule | Add expense | Group and polls |
+|---|---|---|---|
+| ![Home on phone](docs/06-home-mobile.png) | ![Day detail](docs/08-day-detail-mobile.png) | ![Add expense](docs/09-add-expense-mobile.png) | ![Group and polls](docs/10-group-poll-mobile.png) |
 
 ## Project structure
 ```
 src/lib/engine.ts        deterministic split / balance / settlement engine (+ engine.test.ts)
+src/lib/money.ts         integer paise, formatting, locked-rate currency conversion (+ tests)
+src/lib/itinerary.ts     day-by-day plan derived from stops, people and expenses (+ tests)
 src/lib/db.ts            all Firestore writes: transactions, fractional ordering, version checks, demo seed
 src/lib/firebase.ts      Firebase init (offline cache, emulator support)
-src/components/          trip context (live listeners), expense sheet, balances, route stop sheet, UI kit
-src/app/                 routes: /, /new, /join/[code], /trip/[id]/{route,expenses,people,summary}
+src/lib/server/ai.ts     server-only AI calls: token check, rate limit, Gemini/Claude with a Zod schema
+src/components/          trip context (live listeners), expense sheet, day sheet, polls, balances, UI kit
+src/app/                 routes: /, /new, /join/[code], /trip/[id]/{route,days,expenses,balances,summary,people}
+src/app/api/             stop-guide and explore (AI) route handlers
+public/sw.js             service worker for the installable app
 firestore.rules          server-side security rules
 tests/integration.test.ts  multi-user tests against the emulator
 ```
